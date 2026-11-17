@@ -20,12 +20,12 @@
 ```
 project/
 ├── envs/          # 메시·확산(mesh.py), 부하 패턴(patterns.py), Gymnasium 환경(lb_env.py)
-├── baselines/     # 휴리스틱 3종(안 함 / 주기 / 임계값) + 평가 루프
+├── baselines/     # 휴리스틱 3종(안 함 / 주기 / 임계값) + 평가 루프 + 그리드 서치(tune.py)
 ├── agents/        # DQN, PPO 직접 구현 (예정)
-├── experiments/   # 실행 스크립트 (sanity_check.py)
-├── analysis/      # 그래프·신뢰구간 (예정)
+├── experiments/   # seed 규약(seeds.py), 실행 스크립트 (sanity_check.py)
+├── analysis/      # 신뢰구간(stats.py), 그래프 (예정)
 ├── tests/         # 보존·수렴·비용·재현성 단위 테스트
-└── results/       # 로그, 학습된 모델 (예정)
+└── results/       # 튜닝 결과(baselines/), 로그·학습된 모델 (예정)
 ```
 
 ## 설치 및 실행
@@ -38,7 +38,20 @@ python -m pytest
 
 # 기본 설정에서 단순 정책 성능 점검
 python -m experiments.sanity_check --seeds 5
+
+# 휴리스틱 베이스라인 그리드 서치 튜닝 (약 1–2분, 멀티프로세스)
+python -m baselines.tune                    # -> results/baselines/default/
+python -m baselines.tune --quick            # 거친 그리드로 동작 확인
+python -m baselines.tune --env-json "{\"c_mig\": 4.0}" --tag cmig4   # 다른 환경 설정으로 재튜닝
 ```
+
+튜닝 결과 파일:
+- `grid.csv`: 튜닝 seed에서 전 조합의 성능
+- `best.json`: 선택된 파라미터와 메타데이터(커밋, seed, 경고)
+- `eval_episodes.csv`: 평가 seed 에피소드별 결과
+- `summary.md`: 평균 ± 95% CI
+
+seed 규약은 [experiments/seeds.py](experiments/seeds.py)에 있습니다. 튜닝(0–19)과 평가(10000–10029)를 분리하고, RL도 같은 평가 seed로 비교합니다.
 
 ### 환경 사용 예
 
@@ -61,4 +74,12 @@ print(info["step_time"], info["compute_time"], info["mig_time"], info["overhead"
 
 ## 결과
 
-(본 실험 이후 추가 예정)
+### 튜닝된 휴리스틱 베이스라인 (평가 에피소드 30개, 효율 평균 ± 95% CI)
+
+| 패턴 | 안 함 | 주기 (최적 T) | 임계값 (최적 th) | 이상적 하한 |
+|---|---|---|---|---|
+| static | 0.355 ± 0.023 | 0.884 ± 0.009 (T=10) | **0.948 ± 0.004** (0.01) | 1.0 |
+| moving | 0.355 ± 0.009 | 0.669 ± 0.004 (T=3) | **0.681 ± 0.004** (0.25) | 1.0 |
+| burst  | 0.347 ± 0.009 | 0.627 ± 0.008 (T=4) | **0.689 ± 0.007** (0.25) | 1.0 |
+
+상세: [results/baselines/default/summary.md](results/baselines/default/summary.md). RL 결과는 본 실험 이후 추가합니다.
