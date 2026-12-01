@@ -8,13 +8,15 @@ from analysis.stats import mean_ci, t_crit_95
 from baselines.heuristics import NoRebalance, Periodic, Threshold, run_episode
 from baselines.tune import _job, build_grid, make_policy
 from envs import make_env
-from experiments.seeds import EVAL_SEEDS, TUNE_SEEDS, train_env_seed
+from experiments.seeds import EVAL_SEEDS, TUNE_SEEDS, VALID_SEEDS, train_env_seed
 
 
 def test_seed_sets_disjoint():
     train = {train_env_seed(r, e) for r in range(5) for e in range(5000)}
-    assert not set(TUNE_SEEDS) & set(EVAL_SEEDS)
-    assert not train & set(TUNE_SEEDS) and not train & set(EVAL_SEEDS)
+    groups = [set(TUNE_SEEDS), set(EVAL_SEEDS), set(VALID_SEEDS), train]
+    for i in range(len(groups)):
+        for j in range(i + 1, len(groups)):
+            assert not groups[i] & groups[j]
 
 
 def test_t_crit_known_values():
