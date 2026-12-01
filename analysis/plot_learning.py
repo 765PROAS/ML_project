@@ -106,12 +106,28 @@ def main():
     ends.sort(key=lambda e: e[0])
     lo, hi = ax.get_ylim()
     gap = (hi - lo) * 0.045
-    placed = []
-    for y, lab, c in ends:
-        yy = max(y, placed[-1] + gap) if placed else y
-        placed.append(yy)
-        ax.annotate(lab, xy=(1.0, yy), xycoords=("axes fraction", "data"), xytext=(6, 0),
-                    textcoords="offset points", va="center", fontsize=9, color=INK2)
+    # 라벨 배치: 각 묶음을 원래 값들의 평균 중심으로 간격 gap 만큼 펼치고,
+    # 이웃 묶음과 겹치면 합쳐서 다시 펼치기를 겹침이 없을 때까지 반복
+    clusters = [[e] for e in ends]
+
+    def span(cl):
+        center = np.mean([e[0] for e in cl])
+        return center - (len(cl) - 1) / 2 * gap, center + (len(cl) - 1) / 2 * gap
+
+    merged = True
+    while merged:
+        merged = False
+        for i in range(len(clusters) - 1):
+            if span(clusters[i + 1])[0] - span(clusters[i])[1] < gap:
+                clusters[i] = clusters[i] + clusters.pop(i + 1)
+                merged = True
+                break
+    for cl in clusters:
+        lo_y = span(cl)[0]
+        for i, (_, lab, _) in enumerate(cl):
+            ax.annotate(lab, xy=(1.0, lo_y + i * gap), xycoords=("axes fraction", "data"),
+                        xytext=(6, 0), textcoords="offset points", va="center",
+                        fontsize=9, color=INK2)
 
     ax.set_title(f"학습 곡선 — {args.pattern} 패턴 (VALID 에피소드 {len(VALID_SEEDS)}개, greedy)",
                  loc="left", fontsize=12, color=INK)
