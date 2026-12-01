@@ -1,0 +1,9 @@
+{
+  "efficiency": 0.6689325165587385,
+  "efficiency_ci": 0.003926069292439235,
+  "total_time": 589.9532555524182,
+  "total_time_ci": 4.1227267518215305,
+  "rebalance_frac": 0.2,
+  "train_seconds": 1229.1209603999741,
+  "steps": 200000
+}

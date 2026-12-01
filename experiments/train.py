@@ -31,7 +31,9 @@ from baselines.tune import git_commit, write_csv
 from envs import make_env
 from experiments.seeds import EVAL_SEEDS, VALID_SEEDS, train_env_seed
 
-ALGOS = ("dqn",)
+ALGOS = ("dqn", "ppo")
+# 평가 지표(총 시간·효율)를 바꾸지 않는 환경 설정: 이것만 바꾸면 기본 베이스라인과 그대로 비교 가능
+METRIC_NEUTRAL_KEYS = {"reward_mode"}
 
 
 def evaluate_policy(env, policy, seeds):
@@ -58,6 +60,9 @@ def run_one(job):
     if algo == "dqn":
         from agents.dqn import DQNConfig, GreedyPolicy, train
         cfg = DQNConfig(total_steps=steps, **algo_overrides)
+    elif algo == "ppo":
+        from agents.ppo import GreedyPolicy, PPOConfig, train
+        cfg = PPOConfig(total_steps=steps, **algo_overrides)
     else:
         raise ValueError(algo)
 
@@ -157,7 +162,8 @@ def main():
         print(f"{'run 평균':>8} {m:>12.3f} ± {h:.3f}   (95% CI, run seed 단위)")
 
     base = load_baseline(Path(args.baseline), args.pattern)
-    if not env_overrides and base:
+    metric_overrides = set(env_overrides) - METRIC_NEUTRAL_KEYS
+    if not metric_overrides and base:
         print("\n짝지은 비교 (같은 EVAL 에피소드): 총 시간 차이 = RL − 휴리스틱, 음수면 RL 이 빠름")
         for pol in ("threshold", "periodic"):
             if pol not in base:
@@ -171,7 +177,7 @@ def main():
             if len(per_run) > 1:
                 m, h = mean_ci(per_run)
                 print(f"  vs {pol:<9} run 평균: {m:+.1f}% ± {h:.1f}%")
-    elif env_overrides:
+    elif metric_overrides:
         print("\n(환경 설정이 기본값과 달라 기본 베이스라인과 비교하지 않음 — 같은 설정으로 baselines.tune 실행 필요)")
 
 

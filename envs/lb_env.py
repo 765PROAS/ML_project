@@ -15,6 +15,9 @@
              + c_locality * 평균 hop 변위             (선택, 기본 0)
 5. 보상 = -스텝 시간 / ref_load   (ref_load = base * C / P : 상수 스케일링이므로
                                     보상 합의 최대화 = 총 실행 시간 최소화)
+   reward_mode="excess" 이면 보상 = -(스텝 시간 - ideal_time) / ref_load.
+   ideal_time(평균 부하)은 패턴만으로 정해지고 행동과 무관하므로 최적 정책은 같고,
+   행동과 무관한 큰 성분이 빠져 가치 함수의 크기(와 분산)가 줄어든다.
 6. 패턴이 진행하여 w_{t+1}
 """
 from __future__ import annotations
@@ -57,6 +60,7 @@ class EnvConfig:
     c_iter: float = 0.05
     c_fixed: float = 0.5
     c_locality: float = 0.0
+    reward_mode: str = "time"       # "time": -step_time, "excess": -(step_time - ideal_time)
     mig_aggregate: str = "max"      # "max": 링크 병렬 전송 (PE 최대 송신량), "mean": 평균
     features: tuple = ALL_FEATURES
     since_cap: int = 50
@@ -76,6 +80,8 @@ class MeshLBEnv(gym.Env):
         unknown = set(cfg.features) - set(ALL_FEATURES)
         if unknown:
             raise ValueError(f"알 수 없는 feature: {unknown}")
+        if cfg.reward_mode not in ("time", "excess"):
+            raise ValueError("reward_mode는 'time' 또는 'excess'")
         if cfg.mig_aggregate not in ("max", "mean"):
             raise ValueError("mig_aggregate는 'max' 또는 'mean'")
         self.cfg = cfg
@@ -175,7 +181,8 @@ class MeshLBEnv(gym.Env):
         locality_time = cfg.c_locality * displacement
         step_time = compute_time + mig_time + overhead + locality_time
         ideal_time = float(L.mean())
-        reward = -step_time / self.ref_load
+        excess = step_time - ideal_time if cfg.reward_mode == "excess" else step_time
+        reward = -excess / self.ref_load
 
         info = {
             "step_time": step_time,

@@ -109,3 +109,18 @@ def test_feature_masking_changes_obs_dim():
     assert obs.shape == (2,)
     with pytest.raises(ValueError):
         make_env("moving", features=("nope",))
+
+
+def test_excess_reward_same_dynamics_shifted_by_ideal():
+    """reward_mode='excess': 같은 행동열이면 상태·지표는 같고, 보상은 ideal_time 만큼만 다르다."""
+    actions = np.random.default_rng(2).integers(0, 4, size=40)
+    envs = [make_env("burst", episode_len=40, reward_mode=m) for m in ("time", "excess")]
+    for e in envs:
+        e.reset(seed=11)
+    for a in actions:
+        (o1, r1, _, _, i1), (o2, r2, _, _, i2) = (e.step(int(a)) for e in envs)
+        np.testing.assert_array_equal(o1, o2)
+        assert i1["step_time"] == i2["step_time"]
+        assert r2 == pytest.approx(r1 + i1["ideal_time"] / envs[0].ref_load)
+    with pytest.raises(ValueError):
+        make_env("moving", reward_mode="nope")

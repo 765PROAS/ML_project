@@ -1,0 +1,58 @@
+{
+  "algo": "dqn",
+  "pattern": "moving",
+  "run_seed": 2,
+  "algo_config": {
+    "total_steps": 200000,
+    "lr": 0.0005,
+    "gamma": 0.99,
+    "batch_size": 64,
+    "buffer_size": 100000,
+    "learning_starts": 5000,
+    "train_freq": 1,
+    "gradient_steps": 1,
+    "target_update": 1000,
+    "eps_start": 1.0,
+    "eps_end": 0.05,
+    "eps_frac": 0.3,
+    "hidden": 128,
+    "double": true,
+    "dueling": false,
+    "reward_scale": 0.1,
+    "grad_clip": 10.0
+  },
+  "env_overrides": {
+    "reward_mode": "excess"
+  },
+  "actions": [
+    [
+      0.0,
+      0
+    ],
+    [
+      0.1,
+      2
+    ],
+    [
+      0.2,
+      4
+    ],
+    [
+      0.2,
+      16
+    ]
+  ],
+  "features": [
+    "imbalance",
+    "cv",
+    "d_imbalance",
+    "change_rate",
+    "max_grad",
+    "load_level",
+    "since_last",
+    "time_frac",
+    "last_action"
+  ],
+  "git_commit": "377d806",
+  "created": "2026-12-01T09:14:31"
+}

@@ -232,8 +232,9 @@ def summary_markdown(rows, ideal, n_eval) -> str:
 def write_csv(path: Path, rows: list[dict]):
     if not rows:
         return
+    fields = list(dict.fromkeys(k for r in rows for k in r))   # 모든 행의 열 합집합 (순서 유지)
     with open(path, "w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
+        w = csv.DictWriter(f, fieldnames=fields, restval="")
         w.writeheader()
         w.writerows(rows)
 
