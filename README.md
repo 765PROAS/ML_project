@@ -21,11 +21,11 @@
 project/
 ├── envs/          # 메시·확산(mesh.py), 부하 패턴(patterns.py), Gymnasium 환경(lb_env.py)
 ├── baselines/     # 휴리스틱 3종(안 함 / 주기 / 임계값) + 평가 루프 + 그리드 서치(tune.py)
-├── agents/        # DQN, PPO 직접 구현 (예정)
+├── agents/        # DQN, PPO 직접 구현
 ├── experiments/   # seed 규약(seeds.py), 실행 스크립트 (sanity_check.py)
 ├── analysis/      # 신뢰구간(stats.py), 그래프 (예정)
 ├── tests/         # 보존·수렴·비용·재현성 단위 테스트
-└── results/       # 튜닝 결과(baselines/), 로그·학습된 모델 (예정)
+└── results/       # 휴리스틱 튜닝(baselines/), 학습 로그(runs/), 업로드 모델(models/), 표(tables/), 그래프(figures/), 행동 분석(behavior/)
 ```
 
 ## 설치 및 실행
@@ -72,6 +72,43 @@ print(info["step_time"], info["compute_time"], info["mig_time"], info["overhead"
 설정은 `make_env(pattern, **overrides)`로 덮어씁니다. 예: `make_env("burst", height=16, width=16, c_mig=2.0, features=("imbalance", "since_last"))`.
 전체 목록은 [envs/lb_env.py](envs/lb_env.py)의 `EnvConfig`를 보세요.
 
+## 학습된 모델
+
+**다운로드:** [results/models/](https://github.com/765PROAS/ML_project/tree/main/results/models)
+`git clone`하면 코드와 함께 받아집니다. 모델 105개, 약 12MB입니다.
+
+| 폴더 | 내용 | 개수 |
+|---|---|---|
+| [`results/models/main/`](https://github.com/765PROAS/ML_project/tree/main/results/models/main) | 본 실험: 3패턴(static, moving, burst) × DQN·PPO × seed 5 | 30 |
+| [`results/models/ablation/`](https://github.com/765PROAS/ML_project/tree/main/results/models/ablation) | Ablation 15실험 × seed 5: 할인율(`gamma/`), 관측 특징 제거(`features/`), 마이그레이션 비용 ×4·×8(`cmig4/`, `cmig8/`), 비용 구조(`cost_cfix0_citer02/`) | 75 |
+
+- [`results/models/manifest.csv`](results/models/manifest.csv): 모델마다 실험 설명, 알고리즘, 패턴, run seed, γ, 환경 설정, 평가 효율, 학습 시점의 커밋을 정리했습니다.
+- 파일 경로 규칙: `results/models/<분류>/<실험>/seed<k>.pt` (k = run seed 0–4)
+- 설정을 고르는 과정에서 채택되지 않은 후보 모델 25개는 올리지 않았습니다. 그 결과 숫자와 학습 곡선은 `results/runs/`의 CSV 로그로 들어 있습니다.
+
+**평가 (모델 파일 하나로)**
+```bash
+python -m experiments.evaluate_model results/models/main/ppo_moving/seed0.pt
+# 알고리즘 PPO, 패턴 moving, 환경 설정 {'reward_mode': 'excess'}
+# 평가 에피소드 30개 (seed 10000–10029)
+#   효율     0.6814 ± 0.0038
+```
+모델 파일에 알고리즘 설정, 패턴, 환경 설정이 함께 저장되어 있어서 다른 인자 없이 평가됩니다. 평가는 결정적이라 `manifest.csv`의 `eval_efficiency`와 같은 값이 나옵니다.
+
+**코드에서 불러오기**
+```python
+from agents.dqn import DQNAgent, GreedyPolicy as DQNGreedy
+from agents.ppo import PPOAgent, GreedyPolicy as PPOGreedy
+from baselines.heuristics import run_episode
+from envs import make_env
+
+agent = PPOAgent.load("results/models/main/ppo_burst/seed0.pt")    # DQN이면 DQNAgent.load(...)
+env = make_env("burst", reward_mode="excess")                      # 모델의 env_overrides와 같게
+print(run_episode(env, PPOGreedy(agent), seed=10000)["efficiency"])
+```
+
+모델 모으기를 다시 하려면 `python tools/collect_models.py`를 실행합니다. `results/runs/`의 학습 결과에서 업로드 대상을 복사하고 `manifest.csv`를 다시 만듭니다.
+
 ## 평가 지표
 
 - **총 실행 시간**: 에피소드(200 스텝) 동안 스텝 시간의 합. 작을수록 좋습니다.
@@ -87,4 +124,18 @@ print(info["step_time"], info["compute_time"], info["mig_time"], info["overhead"
 | moving | 0.355 ± 0.009 | 0.669 ± 0.004 (T=3) | **0.681 ± 0.004** (0.25) | 1.0 |
 | burst  | 0.347 ± 0.009 | 0.627 ± 0.008 (T=4) | **0.689 ± 0.007** (0.25) | 1.0 |
 
-상세: [results/baselines/default/summary.md](results/baselines/default/summary.md). RL 결과는 본 실험 이후 추가합니다.
+상세: [results/baselines/default/summary.md](results/baselines/default/summary.md).
+
+### 본 실험 (휴리스틱 vs DQN·PPO, 효율 평균 ± 95% CI)
+
+| 정책 | static | moving | burst |
+|---|---|---|---|
+| 임계값 휴리스틱 | **0.948 ± 0.004** | **0.681 ± 0.004** | **0.689 ± 0.007** |
+| DQN (초과 보상, γ 0.9) | 0.851 ± 0.009 | 0.671 ± 0.004 | 0.668 ± 0.011 |
+| PPO (초과 보상, γ 0.99) | 0.931 ± 0.003 | 0.681 ± 0.001 | 0.683 ± 0.003 |
+
+세 패턴 모두 RL이 튜닝된 임계값 휴리스틱을 넘지 못했습니다(PPO는 0~1.8% 차이로 근접).
+- 상세 결과: [results/tables/main_results.md](results/tables/main_results.md)
+- Ablation: [results/tables/ablation.md](results/tables/ablation.md)
+- 휴리스틱 튜닝 일반화 점검: [results/tables/tuning_transfer.md](results/tables/tuning_transfer.md)
+- 진행 기록과 해석: [progress.md](progress.md)

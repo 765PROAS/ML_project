@@ -150,6 +150,7 @@ project/
 ├── experiments/              ── 실행
 │   ├── seeds.py              seed 규약
 │   ├── train.py              RL 학습 실행기 (병렬 run seed, VALID/EVAL 평가)
+│   ├── evaluate_model.py     업로드한 모델 파일(.pt) 하나를 EVAL seed에서 평가
 │   └── sanity_check.py       단순 정책 점검
 ├── analysis/                 ── 결과 분석
 │   ├── stats.py              t-분포 95% 신뢰구간
@@ -160,7 +161,7 @@ project/
 │   ├── ablation_table.py     ablation 결과표 4종
 │   └── check_tuning_transfer.py  튜닝 일반화 점검 (튜닝 seed 선택 vs 평가 seed 사후 최적)
 ├── tests/                    ── 단위 테스트 (pytest)
-├── tools/                    ── 이 문서 생성기
+├── tools/                    ── 이 문서 생성기(build_code_doc.py), 업로드 모델 수집(collect_models.py)
 ├── report/                   ── 보고서 초안 (abstract.md)
 └── results/                  ── baselines/, runs/, figures/
 ```
