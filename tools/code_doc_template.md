@@ -154,7 +154,8 @@ project/
 ├── analysis/                 ── 결과 분석
 │   ├── stats.py              t-분포 95% 신뢰구간
 │   ├── summarize_runs.py     실험 집계 표
-│   └── plot_learning.py      학습 곡선 그래프
+│   ├── plot_learning.py      학습 곡선 그래프
+│   └── behavior.py           행동 분석 (언제 재분배하나, 임계값 규칙 적합)
 ├── tests/                    ── 단위 테스트 (pytest)
 ├── tools/                    ── 이 문서 생성기
 ├── report/                   ── 보고서 초안 (abstract.md)
@@ -570,6 +571,17 @@ TD 타깃 `y = r + γ(1 − done)·Q_target(s', a*)`를 계산합니다.
 - `summarize_runs.py`: `results/runs/<tag>/<algo>_<pattern>/seed*`를 훑어서 실험마다 한 행(run 수, 효율 평균 ± CI, 최고/최저 run, 임계값 대비 짝지은 차이 %, 기본값과 다른 설정)을 만듭니다.
 - `plot_learning.py`: seed별 `valid_log.csv`의 공통 step만 맞춰서 평균 ± 95% CI 띠를 그립니다. 휴리스틱 기준선은 `best.json`의 파라미터를 **같은 VALID 에피소드에서 다시 평가**해서 그립니다(EVAL과 섞지 않음). 색은 dataviz 팔레트 검증을 통과한 것을 쓰고, 선 모양과 직접 라벨을 함께 씁니다.
 
+- `behavior.py`: 학습된 모델을 불러와 EVAL 에피소드를 다시 실행하며 스텝별로 기록합니다.
+  - 기록 항목: 행동 전 불균형·특징, 행동, 비용, 버스트 구성
+  - `fit_threshold_rule(imbalance, rebalance)`: 재분배 여부를 가장 잘 맞히는 `imbalance > θ`를 찾습니다. 정렬 + 누적합으로 모든 후보 θ의 일치율을 O(n log n)에 계산합니다.
+    - 일치율이 1에 가까우면 그 정책은 단일 임계값 규칙입니다.
+  - `burst_composition(env)`: 활성 버스트를 decay 값으로 짧은/긴 수명으로 나눠 진폭 합을 구합니다.
+  - 그래프 2장(불균형별 재분배 확률, 타임라인)과 summary.md를 만듭니다. 색은 정책마다 고정합니다(DQN 파랑, PPO 주황, 임계값 노랑, 주기 분홍).
+
+@@SRC analysis/behavior.py::fit_threshold_rule@@
+
+@@SRC analysis/behavior.py::trace_episode@@
+
 @@SRC analysis/summarize_runs.py::load_group@@
 
 @@SRC analysis/plot_learning.py::load_curves@@
@@ -585,4 +597,5 @@ TD 타깃 `y = r + γ(1 − done)·Q_target(s', a*)`를 계산합니다.
 | `test_env.py` | Gymnasium `check_env`, **같은 seed → 같은 에피소드**, truncation 시점, 환경을 통한 보존, 스텝 시간 분해, 안 함 = 비용 0, 마이그레이션 시간 = 최대 송신량, 재분배 효과, 특징 마스킹, excess 보상 = time 보상 + ideal |
 | `test_tune.py` | seed 집합 서로 겹치지 않음, t 임계값, 신뢰구간, 그리드 구성, 주기 정책 발동 시점, 병렬 job = 직접 실행 |
 | `test_dqn.py` | 표준/Double 타깃 손계산, terminated 마스크, 버퍼 순환·전이 쌍, ε 스케줄, Dueling 평균, 저장/불러오기, 학습 재현성, 평가 루프 호환 |
+| `test_behavior.py` | 임계값 규칙 적합 (완전 규칙, 완전 탐색과 일치, 전부/전무), 버스트 구성 분리, 스텝 기록 = `run_episode` 결과 |
 | `test_ppo.py` | GAE 손계산, λ = 1이면 할인 누적합, 에피소드 경계 차단, old log-prob 일치, 초기 정책 ≈ 균등, 저장/불러오기, 학습 재현성·에피소드 수, 평가 루프 호환 |

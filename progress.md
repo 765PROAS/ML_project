@@ -23,7 +23,7 @@
 - [x] 성능: 슬라이싱 기반 확산 (iteration당 약 0.075ms @8×8, 약 0.74ms @16×16. 8×8 에피소드 1회 약 10–300ms)
 - [ ] (선택) `gym.register`로 ID 등록
 
-### 테스트 (`tests/`, 61개 전부 통과)
+### 테스트 (`tests/`, 66개 전부 통과)
 - [x] 총부하 보존, **셀 단위 보존**(M 행 합 = 1), 비음수 (α = 0.05 ~ 0.25, cells_per_pe = 1, 2)
 - [x] 느린 참조 구현(간선별 루프)과 결과 일치
 - [x] 순 흐름 = 선형 확산 `L − α·Lap·L`
@@ -54,6 +54,7 @@
   - 옵션: `double`(기본 True), `dueling` → DQN / Double / Dueling 비교 실험 가능
   - 기본 하이퍼파라미터: lr 5e-4, γ 0.99, batch 64, buffer 100k, learning_starts 5k, ε 1.0→0.05 (총 스텝의 30%), MLP 128-128
 - [x] 학습 실행기 `experiments/train.py`: run seed 병렬, VALID 평가(학습 곡선), 최종 모델을 EVAL에서 평가, 휴리스틱과 짝지은 비교 출력
+- [x] 행동 분석 `analysis/behavior.py`: 스텝별 기록, 임계값 규칙 적합(일치율), 불균형별 재분배 확률, 에피소드 타임라인, (burst) 짧은/긴 버스트별 재분배 확률. 테스트 5개 (`test_behavior.py`)
 - [x] 학습 곡선 그래프 `analysis/plot_learning.py` (run 평균 ± 95% CI, 휴리스틱 기준선은 같은 VALID 에피소드에서 재평가)
 - [x] PPO (`agents/ppo.py`, 강의 예제 `slide9/ex022` 구조 기반)
   - 예제 대비 보완: n_steps 2048 롤아웃, 미니배치(256) × 10 epoch, 어드밴티지 정규화, 엔트로피 보너스 0.01, grad clip 0.5, truncation bootstrap(r += γV(s_last)), 정책·가치 네트워크 분리, 직교 초기화, lr 선형 감소
@@ -189,7 +190,27 @@
 - 스모크 때 걱정한 "정책이 안 움직임"은 본 학습에서 해소. 엔트로피 1.38 → 0.31(γ 0.99) / 0.20(γ 0.9), clip 비율 초반 5–9% → 후반 0.
 - **알고리즘마다 최적 γ가 다름**: DQN은 0.9 (0.99에서 불안정), PPO는 0.99 (0.9는 재분배를 덜 해서 −0.6%p). PPO는 GAE(λ = 0.95)와 어드밴티지 정규화로 긴 지평에서도 분산이 억제되는 것으로 보임 → 보고서 하이퍼파라미터 비교 항목.
 - 두 알고리즘 모두 "약 70–80% 안 함 + 나머지 최강 행동"인 **임계값형 정책으로 수렴**. moving 기본 설정에서는 휴리스틱이 이미 최적에 가깝다는 앞의 해석을 뒷받침.
+  - → 행동 분석(아래)으로 다듬음: 순수 임계값이 아니라 **부드러운 임계값**.
 - **본 실험 설정 결정**: DQN = 초과 보상 + γ 0.9, PPO = 초과 보상 + γ 0.99.
+
+## 행동 분석 — moving (12/2, `analysis/behavior.py`)
+
+`python -m analysis.behavior --pattern moving --runs results/runs/stab_excess_g090/dqn_moving results/runs/ppo_excess_g099/ppo_moving --labels DQN PPO`
+→ `results/behavior/moving/` (summary.md, rebalance_vs_imbalance.png, timeline.png, traces.csv). EVAL 에피소드 10개.
+
+| 정책 | 적합 θ (재분배 여부를 가장 잘 맞히는 `imbalance > θ`) | 일치율 | 재분배 비율 | 재분배 시 행동 |
+|---|---|---|---|---|
+| 임계값 휴리스틱 | 0.250 | 1.000 | 0.296 | 전부 a=3 |
+| PPO (run 5개) | 0.277 ± 0.018 | 0.886 ± 0.027 | 0.27–0.29 | 전부 a=3 |
+| DQN (run 5개) | 0.395 ± 0.031 | 0.850 ± 0.023 | 0.20–0.24 | 80–99%가 a=3 |
+
+관찰
+- **PPO** = 튜닝 θ 근처(0.27)에서 매끄럽게 올라가는 **부드러운 임계값**.
+  - 경계 부근(불균형 0.25–0.32)에서는 불균형 외의 특징으로 결정 → 단일 임계값 규칙으로 약 89%만 설명됨.
+  - 그래도 총 시간은 임계값과 동률 → 경계 부근의 결정은 어느 쪽이든 비용 차가 작음.
+- **DQN** = 훨씬 높은 곳(0.3–0.55)에서 완만하게 올라감 → 재분배 부족 → 임계값보다 1.5% 느린 원인이 이것.
+  - 가치 기반 방법의 행동 간 Q 차가 경계 부근에서 작아 결정이 흐려지는 것과 일치.
+- 주기 휴리스틱은 불균형과 거의 무관하게 재분배(곡선이 평평). 분석 코드가 기대대로 동작한다는 확인이기도 함.
 
 ## 초기 보정 결과 (참고용 — 튜닝 전 대략적인 그리드, seed 1000–1003)
 
@@ -232,6 +253,7 @@
 
 ## 변경 이력
 
+- **12/2**: 본 실험(static·burst × DQN·PPO × 5) 시작. 행동 분석 스크립트 + 테스트 5개, moving 행동 분석 → PPO는 부드러운 임계값(θ≈0.28), DQN은 늦게 재분배(θ≈0.40).
 - **12/1 (3)**: PPO moving 학습 (γ 0.9 / 0.99) → γ 0.99가 임계값과 동률. 그래프 직접 라벨 겹침 수정.
 - **12/1 (2)**: DQN 안정화 실험 완료 → 초과 보상 + γ 0.9 채택. 결과 집계 표·안정화 그래프. progress.md 부록(명세·코드 구조·해설, `tools/build_code_doc.py`로 생성). 보고서 초록 초안(`report/abstract.md`).
 - **12/1**: (사용자 커밋 `377d806`, origin = GitHub `765PROAS/ML_project`). `reward_mode` 추가, DQN 안정화 실험 시작(run 20개), 결과 집계 스크립트, PPO 구현 + 테스트 8개 + 스모크. CSV 저장이 행마다 다른 열을 처리하도록 수정.
@@ -396,7 +418,8 @@ project/
 ├── analysis/                 ── 결과 분석
 │   ├── stats.py              t-분포 95% 신뢰구간
 │   ├── summarize_runs.py     실험 집계 표
-│   └── plot_learning.py      학습 곡선 그래프
+│   ├── plot_learning.py      학습 곡선 그래프
+│   └── behavior.py           행동 분석 (언제 재분배하나, 임계값 규칙 적합)
 ├── tests/                    ── 단위 테스트 (pytest)
 ├── tools/                    ── 이 문서 생성기
 ├── report/                   ── 보고서 초안 (abstract.md)
@@ -1858,6 +1881,66 @@ def run_one(job):
 - `summarize_runs.py`: `results/runs/<tag>/<algo>_<pattern>/seed*`를 훑어서 실험마다 한 행(run 수, 효율 평균 ± CI, 최고/최저 run, 임계값 대비 짝지은 차이 %, 기본값과 다른 설정)을 만듭니다.
 - `plot_learning.py`: seed별 `valid_log.csv`의 공통 step만 맞춰서 평균 ± 95% CI 띠를 그립니다. 휴리스틱 기준선은 `best.json`의 파라미터를 **같은 VALID 에피소드에서 다시 평가**해서 그립니다(EVAL과 섞지 않음). 색은 dataviz 팔레트 검증을 통과한 것을 쓰고, 선 모양과 직접 라벨을 함께 씁니다.
 
+- `behavior.py`: 학습된 모델을 불러와 EVAL 에피소드를 다시 실행하며 스텝별로 기록합니다.
+  - 기록 항목: 행동 전 불균형·특징, 행동, 비용, 버스트 구성
+  - `fit_threshold_rule(imbalance, rebalance)`: 재분배 여부를 가장 잘 맞히는 `imbalance > θ`를 찾습니다. 정렬 + 누적합으로 모든 후보 θ의 일치율을 O(n log n)에 계산합니다.
+    - 일치율이 1에 가까우면 그 정책은 단일 임계값 규칙입니다.
+  - `burst_composition(env)`: 활성 버스트를 decay 값으로 짧은/긴 수명으로 나눠 진폭 합을 구합니다.
+  - 그래프 2장(불균형별 재분배 확률, 타임라인)과 summary.md를 만듭니다. 색은 정책마다 고정합니다(DQN 파랑, PPO 주황, 임계값 노랑, 주기 분홍).
+
+<details><summary>원문 <code>fit_threshold_rule</code> — [analysis/behavior.py:104](analysis/behavior.py#L104-L120) (17줄)</summary>
+
+```python
+def fit_threshold_rule(imbalance: np.ndarray, rebalance: np.ndarray) -> tuple[float, float]:
+    """`imbalance > θ` 로 재분배 여부를 예측할 때 일치율이 최대인 (θ, 일치율).
+
+    후보 θ: 관측된 불균형 값들의 중간점 + 양 끝 (모두 재분배 / 전혀 안 함).
+    """
+    x = np.sort(np.unique(imbalance))
+    cands = np.concatenate([[x[0] - 1e-9], (x[:-1] + x[1:]) / 2, [x[-1] + 1e-9]]) if len(x) > 1 \
+        else np.array([x[0] - 1e-9, x[0] + 1e-9])
+    # 정렬 후 누적합으로 모든 θ 의 일치율을 한 번에 계산
+    order = np.argsort(imbalance)
+    xs, ys = imbalance[order], rebalance[order].astype(float)
+    n = len(xs)
+    pos_left = np.concatenate([[0], np.cumsum(ys)])              # 왼쪽(≤θ, 예측 0)의 실제 1 개수
+    idx = np.searchsorted(xs, cands, side="right")               # θ 이하 개수
+    correct = (idx - pos_left[idx]) + (ys.sum() - pos_left[idx])  # 왼쪽 0 맞춤 + 오른쪽 1 맞춤
+    best = int(np.argmax(correct))
+    return float(cands[best]), float(correct[best] / n)
+```
+
+</details>
+
+<details><summary>원문 <code>trace_episode</code> — [analysis/behavior.py:79](analysis/behavior.py#L79-L100) (22줄)</summary>
+
+```python
+def trace_episode(env, policy, seed: int) -> list[dict]:
+    """에피소드 1회를 실행하며 스텝마다 (행동 전 상태, 행동, 결과) 기록."""
+    obs, _ = env.reset(seed=seed)
+    policy.reset()
+    names = [f for f in env.cfg.features if f != "last_action"]
+    rows, done, t = [], False, 0
+    while not done:
+        feats = dict(zip(names, obs[:len(names)].tolist())) if env.cfg.features[:len(names)] == tuple(names) \
+            else {}
+        imb = env.current_imbalance()
+        short, long_ = burst_composition(env)
+        a = policy.act(obs, env)
+        obs, r, term, trunc, info = env.step(a)
+        done = term or trunc
+        rows.append({"t": t, "imbalance": imb, "d_imbalance": feats.get("d_imbalance", np.nan),
+                     "change_rate": feats.get("change_rate", np.nan),
+                     "since_last": feats.get("since_last", np.nan),
+                     "short_amp": short, "long_amp": long_, "action": a, "k": info["k"],
+                     "rebalance": int(info["k"] > 0), "step_time": info["step_time"],
+                     "compute_time": info["compute_time"], "ideal_time": info["ideal_time"]})
+        t += 1
+    return rows
+```
+
+</details>
+
 <details><summary>원문 <code>load_group</code> — [analysis/summarize_runs.py:28](analysis/summarize_runs.py#L28-L38) (11줄)</summary>
 
 ```python
@@ -1905,5 +1988,6 @@ def load_curves(run_dir: Path):
 | `test_env.py` | Gymnasium `check_env`, **같은 seed → 같은 에피소드**, truncation 시점, 환경을 통한 보존, 스텝 시간 분해, 안 함 = 비용 0, 마이그레이션 시간 = 최대 송신량, 재분배 효과, 특징 마스킹, excess 보상 = time 보상 + ideal |
 | `test_tune.py` | seed 집합 서로 겹치지 않음, t 임계값, 신뢰구간, 그리드 구성, 주기 정책 발동 시점, 병렬 job = 직접 실행 |
 | `test_dqn.py` | 표준/Double 타깃 손계산, terminated 마스크, 버퍼 순환·전이 쌍, ε 스케줄, Dueling 평균, 저장/불러오기, 학습 재현성, 평가 루프 호환 |
+| `test_behavior.py` | 임계값 규칙 적합 (완전 규칙, 완전 탐색과 일치, 전부/전무), 버스트 구성 분리, 스텝 기록 = `run_episode` 결과 |
 | `test_ppo.py` | GAE 손계산, λ = 1이면 할인 누적합, 에피소드 경계 차단, old log-prob 일치, 초기 정책 ≈ 균등, 저장/불러오기, 학습 재현성·에피소드 수, 평가 루프 호환 |
 <!-- CODE-DOC:END -->
