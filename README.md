@@ -51,6 +51,11 @@ python -m baselines.tune --env-json "{\"c_mig\": 4.0}" --tag cmig4   # 다른 �
 - `eval_episodes.csv`: 평가 seed 에피소드별 결과
 - `summary.md`: 평균 ± 95% CI
 
+튜닝 일반화 점검: 튜닝 seed로 고른 설정이 평가 seed에서도 최적인지 확인합니다. 평가 seed에서 그리드 전체를 돌려 사후 최적과 비교하며, 약 2~3분 걸립니다.
+```bash
+python -m analysis.check_tuning_transfer   # -> results/tables/tuning_transfer.md
+```
+
 seed 규약은 [experiments/seeds.py](experiments/seeds.py)에 있습니다. 튜닝(0–19)과 평가(10000–10029)를 분리하고, RL도 같은 평가 seed로 비교합니다.
 
 ### 환경 사용 예

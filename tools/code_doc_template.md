@@ -156,7 +156,9 @@ project/
 │   ├── summarize_runs.py     실험 집계 표
 │   ├── plot_learning.py      학습 곡선 그래프
 │   ├── behavior.py           행동 분석 (언제 재분배하나, 임계값 규칙 적합)
-│   └── main_table.py         본 실험 종합 결과표 (3패턴 × 휴리스틱 3종 + RL 2종)
+│   ├── main_table.py         본 실험 종합 결과표 (3패턴 × 휴리스틱 3종 + RL 2종)
+│   ├── ablation_table.py     ablation 결과표 4종
+│   └── check_tuning_transfer.py  튜닝 일반화 점검 (튜닝 seed 선택 vs 평가 seed 사후 최적)
 ├── tests/                    ── 단위 테스트 (pytest)
 ├── tools/                    ── 이 문서 생성기
 ├── report/                   ── 보고서 초안 (abstract.md)
@@ -582,6 +584,8 @@ TD 타깃 `y = r + γ(1 − done)·Q_target(s', a*)`를 계산합니다.
     - **불균형 구간별 층화 비교**: 짧은 버스트 위주 상태는 불균형 자체가 커서, 원시 비교는 혼동 변수의 영향을 받습니다. 구간을 나눠 같은 불균형끼리 비교하고, 버스트 종류를 보지 않는 주기 휴리스틱을 대조군으로 함께 표시합니다.
   - 그래프 2장(불균형별 재분배 확률, 타임라인)과 summary.md를 만듭니다. 색은 정책마다 고정합니다(DQN 파랑, PPO 주황, 임계값 노랑, 주기 분홍).
 
+- `check_tuning_transfer.py`: 평가 seed에서 그리드 전체를 돌려 사후 최적 설정을 구하고, `baselines.tune`이 튜닝 seed로 고른 설정의 평가 seed 순위와 효율 차이를 표로 만듭니다. 휴리스틱 기준점이 약하게 평가되지 않았는지 확인하는 용도입니다. 사후 최적은 평가 seed를 보고 고른 값이라 실제 비교에는 쓰지 않습니다.
+- `ablation_table.py`: 마이그레이션 비용 스케일, 특징 제거, 할인율, 세기 선택 비용 구조 ablation을 각 설정에 맞게 다시 튜닝한 휴리스틱과 비교하는 표를 만듭니다.
 - `main_table.py`: 패턴별로 보고에 쓸 RL 실험 디렉터리를 `RL_RUNS`에 고정하고, 휴리스틱(에피소드 단위 CI)과 RL(run 단위 CI)의 효율과 임계값 대비 짝지은 차이를 한 표로 만듭니다.
 
 @@SRC analysis/behavior.py::fit_threshold_rule@@
