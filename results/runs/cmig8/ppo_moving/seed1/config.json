@@ -1,0 +1,56 @@
+{
+  "algo": "ppo",
+  "pattern": "moving",
+  "run_seed": 1,
+  "algo_config": {
+    "total_steps": 200000,
+    "lr": 0.0003,
+    "gamma": 0.99,
+    "gae_lambda": 0.95,
+    "clip_eps": 0.2,
+    "n_steps": 2048,
+    "n_epochs": 10,
+    "minibatch_size": 256,
+    "ent_coef": 0.01,
+    "vf_coef": 0.5,
+    "max_grad_norm": 0.5,
+    "hidden": 128,
+    "reward_scale": 0.1,
+    "lr_anneal": true
+  },
+  "env_overrides": {
+    "reward_mode": "excess",
+    "c_mig": 8.0
+  },
+  "actions": [
+    [
+      0.0,
+      0
+    ],
+    [
+      0.1,
+      2
+    ],
+    [
+      0.2,
+      4
+    ],
+    [
+      0.2,
+      16
+    ]
+  ],
+  "features": [
+    "imbalance",
+    "cv",
+    "d_imbalance",
+    "change_rate",
+    "max_grad",
+    "load_level",
+    "since_last",
+    "time_frac",
+    "last_action"
+  ],
+  "git_commit": "d1b2cf6",
+  "created": "2026-12-02T13:04:08"
+}

@@ -1,0 +1,276 @@
+{
+  "created": "2026-12-02T12:34:39",
+  "git_commit": "d1b2cf6",
+  "env_overrides": {
+    "c_mig": 16.0
+  },
+  "actions": [
+    [
+      0.0,
+      0
+    ],
+    [
+      0.1,
+      2
+    ],
+    [
+      0.2,
+      4
+    ],
+    [
+      0.2,
+      16
+    ]
+  ],
+  "tune_seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19
+  ],
+  "eval_seeds": [
+    10000,
+    10001,
+    10002,
+    10003,
+    10004,
+    10005,
+    10006,
+    10007,
+    10008,
+    10009,
+    10010,
+    10011,
+    10012,
+    10013,
+    10014,
+    10015,
+    10016,
+    10017,
+    10018,
+    10019,
+    10020,
+    10021,
+    10022,
+    10023,
+    10024,
+    10025,
+    10026,
+    10027,
+    10028,
+    10029
+  ],
+  "grid": {
+    "periods": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      8,
+      10,
+      12,
+      15,
+      20,
+      25,
+      30,
+      40,
+      50,
+      75,
+      100,
+      200
+    ],
+    "thresholds": [
+      0.002,
+      0.005,
+      0.01,
+      0.02,
+      0.03,
+      0.05,
+      0.07,
+      0.1,
+      0.15,
+      0.2,
+      0.25,
+      0.3,
+      0.4,
+      0.5,
+      0.6,
+      0.8,
+      1.0,
+      1.5,
+      2.0,
+      3.0
+    ]
+  },
+  "ideal_time": {
+    "moving": 394.5553653627455,
+    "burst": 436.7270623077799
+  },
+  "boundary_warnings": [
+    "moving/periodic: period=200 이 그리드 경계 [1, 200] 에 있음",
+    "moving/threshold: threshold=3.0 이 그리드 경계 [0.002, 3.0] 에 있음",
+    "burst/threshold: threshold=3.0 이 그리드 경계 [0.002, 3.0] 에 있음"
+  ],
+  "best": {
+    "moving": {
+      "none": {
+        "params": {},
+        "tune_total_time": 1093.017737096461,
+        "tune_efficiency": 0.3614095777549859,
+        "eval": {
+          "total_time": 1117.9170876807664,
+          "total_time_ci": 36.7894930658227,
+          "efficiency": 0.3550579267911672,
+          "efficiency_ci": 0.009447499181572306,
+          "compute_time": 1117.9170876807664,
+          "compute_time_ci": 36.7894930658227,
+          "mig_time": 0.0,
+          "mig_time_ci": 0.0,
+          "overhead": 0.0,
+          "overhead_ci": 0.0,
+          "volume": 0.0,
+          "volume_ci": 0.0,
+          "rebalance_frac": 0.0,
+          "rebalance_frac_ci": 0.0
+        }
+      },
+      "periodic": {
+        "params": {
+          "period": 200,
+          "action": 1
+        },
+        "tune_total_time": 1100.6329977797845,
+        "tune_efficiency": 0.3588116025580706,
+        "eval": {
+          "total_time": 1120.610720559769,
+          "total_time_ci": 33.284993192189766,
+          "efficiency": 0.35385337480432155,
+          "efficiency_ci": 0.008720269225769024,
+          "compute_time": 1106.161429697995,
+          "compute_time_ci": 33.288221172145505,
+          "mig_time": 13.849290861773829,
+          "mig_time_ci": 1.3985029174991506,
+          "overhead": 0.6000000000000001,
+          "overhead_ci": 4.216038258198729e-17,
+          "volume": 11.82706407888426,
+          "volume_ci": 0.9055256655701542,
+          "rebalance_frac": 0.005000000000000001,
+          "rebalance_frac_ci": 3.293779889217757e-19
+        }
+      },
+      "threshold": {
+        "params": {
+          "threshold": 3.0,
+          "action": 1
+        },
+        "tune_total_time": 1104.6741629118485,
+        "tune_efficiency": 0.35788555487973406,
+        "eval": {
+          "total_time": 1126.2081941814236,
+          "total_time_ci": 34.588953754662406,
+          "efficiency": 0.3522250002753599,
+          "efficiency_ci": 0.009007378590166917,
+          "compute_time": 1095.1197261436141,
+          "compute_time_ci": 27.439482513471575,
+          "mig_time": 30.08846803780943,
+          "mig_time_ci": 9.772680053511648,
+          "overhead": 1.0,
+          "overhead_ci": 0.391710422598651,
+          "volume": 18.41611223999907,
+          "volume_ci": 6.1543187210858195,
+          "rebalance_frac": 0.008333333333333335,
+          "rebalance_frac_ci": 0.003264253521655425
+        }
+      }
+    },
+    "burst": {
+      "none": {
+        "params": {},
+        "tune_total_time": 1298.970282036586,
+        "tune_efficiency": 0.3401636410378308,
+        "eval": {
+          "total_time": 1265.2475802330487,
+          "total_time_ci": 71.69691753877031,
+          "efficiency": 0.34665306786064587,
+          "efficiency_ci": 0.008615908938759234,
+          "compute_time": 1265.2475802330487,
+          "compute_time_ci": 71.69691753877031,
+          "mig_time": 0.0,
+          "mig_time_ci": 0.0,
+          "overhead": 0.0,
+          "overhead_ci": 0.0,
+          "volume": 0.0,
+          "volume_ci": 0.0,
+          "rebalance_frac": 0.0,
+          "rebalance_frac_ci": 0.0
+        }
+      },
+      "periodic": {
+        "params": {
+          "period": 20,
+          "action": 1
+        },
+        "tune_total_time": 1257.1907104998988,
+        "tune_efficiency": 0.3510012960779646,
+        "eval": {
+          "total_time": 1221.2457551209302,
+          "total_time_ci": 66.51404010141988,
+          "efficiency": 0.3586843020862206,
+          "efficiency_ci": 0.007824140877991007,
+          "compute_time": 1080.957065249356,
+          "compute_time_ci": 58.73195452907077,
+          "mig_time": 134.28868987157392,
+          "mig_time_ci": 9.717479139237575,
+          "overhead": 5.999999999999999,
+          "overhead_ci": 0.0,
+          "volume": 98.78518562348661,
+          "volume_ci": 8.115298162530406,
+          "rebalance_frac": 0.05000000000000002,
+          "rebalance_frac_ci": 5.270047822748411e-18
+        }
+      },
+      "threshold": {
+        "params": {
+          "threshold": 3.0,
+          "action": 1
+        },
+        "tune_total_time": 1280.6782435353302,
+        "tune_efficiency": 0.34430503108050636,
+        "eval": {
+          "total_time": 1265.4490968291016,
+          "total_time_ci": 64.16464621390736,
+          "efficiency": 0.34574688509095464,
+          "efficiency_ci": 0.008119123810002135,
+          "compute_time": 1169.8001587047522,
+          "compute_time_ci": 66.90485676664768,
+          "mig_time": 93.70893812434943,
+          "mig_time_ci": 13.623518804017376,
+          "overhead": 1.94,
+          "overhead_ci": 0.31507557987645235,
+          "volume": 46.64446256643637,
+          "volume_ci": 6.931456487697134,
+          "rebalance_frac": 0.01616666666666667,
+          "rebalance_frac_ci": 0.0026256298323037697
+        }
+      }
+    }
+  }
+}

@@ -77,6 +77,7 @@ class MeshLBEnv(gym.Env):
             if not hasattr(cfg, k):
                 raise ValueError(f"알 수 없는 설정: {k}")
             setattr(cfg, k, v)
+        cfg.features = tuple(cfg.features)          # JSON 등에서 리스트로 와도 튜플로 고정
         unknown = set(cfg.features) - set(ALL_FEATURES)
         if unknown:
             raise ValueError(f"알 수 없는 feature: {unknown}")

@@ -11,7 +11,7 @@
 | 1. 환경 + 베이스라인 | 11/17 – 11/22 | ✅ 완료 (11/17): 환경·테스트·휴리스틱·그리드 서치 튜닝. 남은 것: DQN 조기 신호 확인 |
 | 2. DQN / PPO 구현 | 11/23 – 11/29 | ✅ 완료 (12/1): DQN 안정화, PPO moving 학습 확인 (임계값과 동률) |
 | 중간 점검 | 11/29 | ⬜ |
-| 3. 본 실험 + ablation | 11/30 – 12/5 | 🟡 본 실험 완료 (12/2). ablation 남음 |
+| 3. 본 실험 + ablation | 11/30 – 12/5 | ✅ 완료 (12/2). 결과 동결 |
 | 4. 보고서 (PPT, README, 모델 업로드) | 12/6 – 12/8 | ⬜ |
 
 ## 구현 체크리스트
@@ -85,6 +85,8 @@
 | 11/17 | 행동 = `{안 함, (0.1, k=2), (0.2, k=4), (0.2, k=16)}` | α만 바꾸면(0.05~0.2) 세기 범위가 4배뿐이라, k를 바꿔 약/중/강 범위를 넓힘 |
 | 11/17 | 비용 상수 c_mig = 1.0, c_iter = 0.05, c_fixed = 0.5 | 아래 보정에서 "안 함"과 "항상 함" 둘 다 최적이 아니고 패턴별 최적 전략이 달라짐 |
 | 11/17 | seed 분리: TUNE 0–19 / EVAL 10000–10029 / RL 학습 100000+ / RL run 0–4 | 튜닝에 쓴 에피소드로 평가하면 베이스라인이 과대평가됨. RL과 휴리스틱을 같은 EVAL 에피소드로 비교 |
+| 12/2 | c_mig ablation의 RL 학습은 ×4, ×8 (×16은 휴리스틱만) | ×16에서는 최적 휴리스틱이 거의 재분배하지 않아(효율 ≈ 안 함 0.35) 비교 정보가 적음. ×8 burst는 주기(0.425)가 임계값(0.418)을 앞서는 유일한 설정이라 RL이 이길 여지가 있는 영역 |
+| 12/2 | 특징 제거 ablation 2종: 시간 변화 특징(d_imbalance, change_rate) 제거, 불균형만 | 짧은/긴 버스트 구분 질문을 직접 검증 + "불균형만으로 충분한가" |
 | 12/1 | 본 실험 DQN = 초과 보상 + γ 0.9 | 안정화 실험에서 평균 최고 + run 간 편차 최소 (위 표) |
 | 12/1 | 환경 옵션 `reward_mode`: "time"(기본) / "excess" = −(step_time − ideal_time)/ref | ideal_time은 행동과 무관 → 최적 정책 불변, Q 크기·분산 축소 (DQN 진단 결과). 지표 불변이라 기본 베이스라인과 그대로 비교 (`METRIC_NEUTRAL_KEYS`) |
 | 11/17 | RL 보고 모델 = 학습 마지막 모델 (체크포인트 선택 없음), 학습 곡선은 VALID_SEEDS(20000–20009) | EVAL로 체크포인트를 고르면 평가 seed 누출 |
@@ -119,6 +121,103 @@
   - static: 0.950 → 0.959
   - → 강한 쪽은 포화에 가깝다고 보고 **행동 집합은 유지**. 단 휴리스틱은 행동 하나만 고정해 쓰므로, 상황별로 약/강을 섞는 것이 RL이 이길 수 있는 지점 중 하나.
 
+## Ablation (12/2 완료)
+
+`python -m analysis.ablation_table` → `results/tables/ablation.md`. 실행 목록: 15묶음 × 5 seed = 75 run (+ 휴리스틱 재튜닝 4종).
+- 특징 제거 2종
+- static DQN γ 0.99 ✅
+- c_mig ×4·×8 × moving·burst × DQN·PPO
+- (추가) 세기 선택이 의미 있는 비용 구조: c_fixed 0 + c_iter 0.2 × moving·burst × DQN·PPO (`cost_cfix0_citer02`) ✅
+- 실행 중 사고: `cmig4 ppo moving` 묶음이 시작 단계에서 멈춤 (Windows multiprocessing 교착 추정: 로그 비어 있음, 워커 5개 중 2개만 뜸, CPU 사용 0으로 1시간). 프로세스 종료 후 같은 설정으로 다시 실행해 정상 완료.
+
+### 할인율: static DQN γ 0.9 → 0.99 (`results/runs/abl_static_g099/`, 12/2 완료)
+| 설정 | 효율 (평균 ± 95% CI) | vs 임계값 총 시간 | 적합 θ (일치율) |
+|---|---|---|---|
+| 튜닝된 임계값 휴리스틱 | 0.948 ± 0.004 | 0 | 0.010 (1.000) |
+| DQN, γ = 0.9 (본 실험) | 0.851 ± 0.009 | +11.5% ± 1.1% | 0.215 ± 0.015 (0.999) |
+| **DQN, γ = 0.99** | **0.941 ± 0.006** | **+0.7% ± 0.7%** | **0.048 ± 0.037** (0.994) |
+| PPO, γ = 0.99 (참고) | 0.931 ± 0.003 | +1.8% ± 0.3% | 0.052 ± 0.002 (0.999) |
+
+행동 분석: `python -m analysis.behavior --pattern static --runs results/runs/main/dqn_static results/runs/abl_static_g099/dqn_static --labels "DQN γ0.9" "DQN γ0.99" --out results/behavior/static_gamma`
+
+- **가설 검증됨.**
+  - γ를 0.99로 올리자 재분배를 시작하는 불균형 기준(적합 θ)이 0.215 → 0.048로 내려가 최적(0.01)에 가까워짐.
+  - 효율은 0.851 → 0.941. 휴리스틱과의 차이 +0.7% ± 0.7%로, CI가 0을 포함해 **통계적으로 구분되지 않음**. PPO보다도 높음.
+  - 원인 해석: 정적 패턴은 작은 불균형도 한 번 고치면 남은 모든 스텝에서 이득. 그런데 γ = 0.9는 약 10스텝 뒤까지만 봐서 그 가치를 과소평가함.
+- **알고리즘·패턴마다 맞는 γ가 다름** (하이퍼파라미터 비교 항목):
+  - DQN, moving: γ 0.9가 0.99보다 좋음 (0.671 ± 0.004 vs 0.661 ± 0.018) → 긴 지평에서는 Q 추정이 불안정
+  - DQN, static: γ 0.99가 압도적으로 좋음 (0.941 vs 0.851) → 이득이 오래 남는 문제라 긴 지평이 필요
+  - → 본 실험의 DQN γ(0.9)는 moving 안정화 실험에서 정한 값을 모든 패턴에 썼음. 패턴별로 γ를 다시 고르지 않은 것이 본 실험 static DQN 결과(+11.5%)의 주원인. 보고서에 명시할 것.
+- 정적 패턴 본 실험의 DQN 값(0.851)은 그대로 두고, 이 결과는 ablation으로 보고 (결과 동결 원칙, 설정 선택 과정의 투명성).
+
+### 마이그레이션 비용 스케일: RL 결과
+| 설정 | 임계값 휴리스틱 | DQN | PPO | DQN vs 임계값 | PPO vs 임계값 |
+|---|---|---|---|---|---|
+| moving ×1 | 0.681 | 0.671 | 0.681 | +1.5% ± 0.6% | +0.0% ± 0.1% |
+| moving ×4 | 0.569 | 0.493 ± 0.033 | 0.568 ± 0.000 | +16.0% ± 7.9% | +0.1% ± 0.1% |
+| moving ×8 | 0.467 | **0.355 ± 0.000** | 0.466 ± 0.003 | +32.2% | +0.1% ± 0.6% |
+| burst ×1 | 0.689 | 0.668 | 0.683 | +3.1% ± 1.7% | +0.9% ± 0.4% |
+| burst ×4 | 0.525 | 0.441 ± 0.017 | 0.482 ± 0.019 | +19.5% ± 4.7% | +9.4% ± 4.5% |
+| burst ×8 | 0.418 (주기 0.425) | 0.349 ± 0.004 | **0.356 ± 0.015** | +20.0% ± 1.6% | +18.1% ± 5.0% |
+
+재분배 비율 (run별):
+- moving ×8 DQN: 0.000 / 0.000 / 0.000 / 0.000 / 0.000 (임계값 0.247)
+- burst ×8 PPO: 0.000 / 0.031 / 0.000 / 0.067 / 0.000 (임계값 0.039)
+
+관찰
+- **마이그레이션 비용이 커질수록 RL이 크게 무너짐.** 일부(×8 moving DQN은 전부) run이 **재분배를 전혀 하지 않는 정책**으로 수렴 → 효율이 "안 함"(0.355 / 0.347)과 같음.
+- 환경 버그는 아님: 같은 설정에서 휴리스틱은 정상적으로 재분배해서 이득을 봄 (×8 moving 임계값 0.467 vs 안 함 0.355).
+- 해석(가설): 재분배 비용은 **즉시**, 이득은 이후 여러 스텝에 **분산**되어 들어옴.
+  - 학습 초반의 무작위 재분배가 손해로만 경험되면 "안 함"이라는 국소 최적에 갇힘.
+  - γ = 0.9인 DQN(근시안)에서 가장 심하고, γ = 0.99인 PPO는 moving에서는 버팀 (×4·×8 모두 동률).
+  - burst에서는 PPO도 무너짐 (×4 +9.4%, ×8 +18.1%) → 버스트는 이득 지속 시간이 짧아 비용 대비 이득 신호가 더 약한 것으로 보임.
+- 처리: **결과를 고치지 않고 그대로 보고** (설정별 RL 재조정은 불공정한 사후 조정). 보고서 개선사항에 γ↑, 탐색 강화, n-step 반환, reward shaping 기재.
+
+### 관측 특징 제거 (burst, PPO)
+| 관측 | 효율 | vs 임계값 |
+|---|---|---|
+| 전체 특징 (12차원) | 0.683 ± 0.003 | +0.9% ± 0.4% |
+| 시간 변화 특징 제거 (d_imbalance, change_rate) | 0.678 ± 0.004 | +1.6% ± 0.7% |
+| 불균형만 (1차원) | 0.678 ± 0.005 | +1.6% ± 0.8% |
+
+- 시간 변화 특징을 빼도, **불균형 하나만 남겨도** 성능 차이가 0.005(약 0.7%p)로 작고 CI가 겹침 → 통계적으로 구분하기 어려움.
+- → RL은 **짧은/긴 버스트 구분에 시간 변화 정보를 의미 있게 쓰지 않았음**. 행동 분석의 "확정 불가"와 일관: 판별 효과가 있었더라도 1%p 미만.
+- 불균형 1차원만으로 휴리스틱의 1.6% 안쪽 → 이 문제에서 RL이 배우는 것은 본질적으로 "불균형 기준 재분배 규칙".
+
+### 세기 선택이 의미 있는 비용 구조 (c_fixed 0, c_iter 0.2)
+| 패턴 | 임계값 휴리스틱 (θ, a) | DQN | PPO | DQN vs 임계값 | PPO vs 임계값 |
+|---|---|---|---|---|---|
+| moving | 0.608 (0.3, **a=2**) | 0.592 ± 0.018 | 0.608 ± 0.003 | +2.8% ± 3.1% | +0.0% ± 0.5% |
+| burst | 0.629 (0.4, a=3) | 0.615 ± 0.006 | 0.627 ± 0.006 | +2.2% ± 0.9% | +0.4% ± 0.9% |
+
+평가 행동 분포 (a = 0/1/2/3):
+
+| 정책 | moving | burst |
+|---|---|---|
+| DQN | 0.65 / 0.02 / 0.31 / 0.02 | 0.76 / 0.05 / 0.18 / 0.01 |
+| PPO | 0.44 / 0.00 / 0.55 / 0.00 | 0.78 / 0.00 / 0.19 / 0.02 |
+
+- 이 설정에서는 휴리스틱도 RL도 **중간 세기(a=2)를 주로 씀** → 기본 설정과 달리 "얼마나 세게"가 실제로 선택됨 (설계 보완 확인).
+- 그러나 RL은 여전히 휴리스틱을 넘지 못함 (PPO 동률, DQN 약간 열세).
+  - RL은 세기를 섞기보다 **"안 함 + 중간 세기 하나"** 위주 → 결국 단일 세기 임계값 규칙과 같은 형태.
+  - burst에서는 휴리스틱이 a=3, RL은 주로 a=2를 써서 다른 세기를 골랐지만 성능은 같음 → 이 범위에서는 세기 선택의 이득 차이가 작음.
+
+### 휴리스틱 재튜닝 (`results/baselines/cmig{4,8,16}/`, `cost_cfix0_citer02/`)
+| c_mig | moving 주기 / 임계값 효율 | burst 주기 / 임계값 효율 | 선택된 임계값 θ (moving / burst) |
+|---|---|---|---|
+| ×1 | 0.669 / **0.681** | 0.627 / **0.689** | 0.25 / 0.25 |
+| ×4 | 0.556 / **0.569** | 0.509 / **0.525** | 0.3 / 0.3 |
+| ×8 | 0.454 / **0.467** | **0.425** / 0.418 | 0.3 / 1.5 |
+| ×16 | 0.354 / 0.352 | 0.359 / 0.346 | 3.0 / 3.0 (그리드 상한, 사실상 안 함) |
+
+- 마이그레이션 비용이 커질수록 임계값을 높여 덜 재분배하는 쪽으로 최적이 이동.
+- ×8 burst에서 처음으로 **주기가 임계값을 앞섬**.
+  - 임계값이 1.5로 올라가 재분배가 4%로 줄면서, 중간 크기 불균형을 방치하는 손실이 커짐.
+  - → 단일 임계값 규칙의 한계가 드러나는 설정.
+- ×16: 어떤 휴리스틱도 "안 함"보다 거의 낫지 않음 → 재분배가 손해가 되는 경계. 그리드 경계 경고가 뜨지만, 의미상 "재분배 안 함"이 최적이라는 결과라 그리드를 넓힐 필요는 없음.
+- 모든 설정에서 선택된 행동은 여전히 a=3 (×16 제외).
+- 비용 구조(c_fixed 0, c_iter 0.2): moving 임계값 (θ 0.3, a=2) 0.608, 주기 (T 2, a=2) 0.586 / burst 임계값 (θ 0.4, a=3) 0.629, 주기 (T 2, a=2) 0.586
+
 ## 본 실험 종합 결과 (12/2)
 
 `python -m analysis.main_table` → `results/tables/main_results.md`
@@ -143,7 +242,7 @@
   - RL의 적합 θ: PPO 0.052, DQN 0.215 (일치율 0.999 → 둘 다 사실상 순수 임계값 규칙).
   - DQN은 θ가 훨씬 높아 잔여 불균형을 방치 → 11.5% 손실.
   - 가설: γ = 0.9(유효 지평 약 10스텝)가 "지금 고치면 남은 수백 스텝 내내 이득"을 과소평가. PPO는 γ = 0.99.
-  - → 검증하려면 DQN γ = 0.99 static 1회 실행(약 10분). DQN은 γ = 0.99에서 불안정했으므로 lr↓를 함께 볼 것.
+  - → **검증됨** (아래 "Ablation: 할인율"): DQN γ = 0.99는 효율 0.941, 적합 θ 0.048.
 - **burst**: RL의 적합 θ가 휴리스틱(0.25)보다 높음 → 재분배를 덜 함.
   - PPO: θ 0.404 ± 0.031, 일치율 0.966, 재분배 비율 0.14 vs 휴리스틱 0.20
   - DQN: θ 0.645 ± 0.150, 일치율 0.932
@@ -289,6 +388,7 @@
 
 ## 변경 이력
 
+- **12/2 (3)**: ablation 전부 완료 (75 run + 재튜닝 4종) → 결과 동결. c_mig ×4·×8에서 RL 붕괴(재분배 안 함으로 수렴), 특징 제거 효과 미미, 세기 선택 설정에서도 RL ≤ 휴리스틱. `analysis/ablation_table.py`. cmig4 PPO moving 교착 후 재실행.
 - **12/2 (2)**: 본 실험 완료 (static·burst × DQN·PPO × 5) → RL은 세 패턴 모두 임계값을 못 이김 (PPO +0~1.8%, DQN +1.5~11.5%). 종합표 `analysis/main_table.py`. 행동 분석에 층화 비교 추가(원시 비교의 혼동 발견, 대조군으로 확인). 학습 곡선 색을 개체별로 고정.
 - **12/2**: 본 실험(static·burst × DQN·PPO × 5) 시작. 행동 분석 스크립트 + 테스트 5개, moving 행동 분석 → PPO는 부드러운 임계값(θ≈0.28), DQN은 늦게 재분배(θ≈0.40).
 - **12/1 (3)**: PPO moving 학습 (γ 0.9 / 0.99) → γ 0.99가 임계값과 동률. 그래프 직접 라벨 겹침 수정.
@@ -957,7 +1057,7 @@ class EnvConfig:
 4. `_home_dist` (C, P): 각 셀의 원래 PE와 모든 PE 사이의 hop 거리입니다. 지역성 지표에 씁니다.
 5. 행동 공간 `Discrete(len(actions))`, 관측 공간 `Box(obs_dim)`을 만듭니다. `last_action`은 행동 수만큼의 차원을 차지합니다.
 
-<details><summary>원문 <code>MeshLBEnv.__init__</code> — [envs/lb_env.py:73](envs/lb_env.py#L73-L101) (29줄)</summary>
+<details><summary>원문 <code>MeshLBEnv.__init__</code> — [envs/lb_env.py:73](envs/lb_env.py#L73-L102) (30줄)</summary>
 
 ```python
 def __init__(self, config: EnvConfig | None = None, **overrides):
@@ -967,6 +1067,7 @@ def __init__(self, config: EnvConfig | None = None, **overrides):
         if not hasattr(cfg, k):
             raise ValueError(f"알 수 없는 설정: {k}")
         setattr(cfg, k, v)
+    cfg.features = tuple(cfg.features)          # JSON 등에서 리스트로 와도 튜플로 고정
     unknown = set(cfg.features) - set(ALL_FEATURES)
     if unknown:
         raise ValueError(f"알 수 없는 feature: {unknown}")
@@ -1002,7 +1103,7 @@ def __init__(self, config: EnvConfig | None = None, **overrides):
   - `_since_last`: 마지막 재분배 후 경과 스텝. 처음에는 cap 값이라 "오래전"으로 취급
   - `_last_action`: 직전 행동. 처음에는 0
 
-<details><summary>원문 <code>MeshLBEnv.reset</code> — [envs/lb_env.py:143](envs/lb_env.py#L143-L155) (13줄)</summary>
+<details><summary>원문 <code>MeshLBEnv.reset</code> — [envs/lb_env.py:144](envs/lb_env.py#L144-L156) (13줄)</summary>
 
 ```python
 def reset(self, *, seed: int | None = None, options: dict | None = None):
@@ -1044,7 +1145,7 @@ def reset(self, *, seed: int | None = None, options: dict | None = None):
 
 `_prev_imbalance`에는 **재분배 후** 불균형을 저장합니다. 그래서 다음 관측의 `d_imbalance`는 패턴이 만든 변화만 나타냅니다.
 
-<details><summary>원문 <code>MeshLBEnv.step</code> — [envs/lb_env.py:157](envs/lb_env.py#L157-L209) (53줄)</summary>
+<details><summary>원문 <code>MeshLBEnv.step</code> — [envs/lb_env.py:158](envs/lb_env.py#L158-L210) (53줄)</summary>
 
 ```python
 def step(self, action):
@@ -1109,7 +1210,7 @@ def step(self, action):
 - `_obs()`: 현재 `L = w @ M`(행동 전)으로 특징 사전을 만들고, `cfg.features` 순서대로 이어 붙여 float32 벡터를 만듭니다.
 - `current_imbalance()`: 휴리스틱이 쓰는 값입니다. 관측의 `imbalance`와 같습니다.
 
-<details><summary>원문 <code>MeshLBEnv._stats</code> — [envs/lb_env.py:104](envs/lb_env.py#L104-L112) (9줄)</summary>
+<details><summary>원문 <code>MeshLBEnv._stats</code> — [envs/lb_env.py:105](envs/lb_env.py#L105-L113) (9줄)</summary>
 
 ```python
 def _stats(self, L: np.ndarray) -> dict:
@@ -1125,7 +1226,7 @@ def _stats(self, L: np.ndarray) -> dict:
 
 </details>
 
-<details><summary>원문 <code>MeshLBEnv._obs</code> — [envs/lb_env.py:119](envs/lb_env.py#L119-L140) (22줄)</summary>
+<details><summary>원문 <code>MeshLBEnv._obs</code> — [envs/lb_env.py:120](envs/lb_env.py#L120-L141) (22줄)</summary>
 
 ```python
 def _obs(self) -> np.ndarray:
@@ -1154,7 +1255,7 @@ def _obs(self) -> np.ndarray:
 
 </details>
 
-<details><summary>원문 <code>make_env</code> — [envs/lb_env.py:212](envs/lb_env.py#L212-L213) (2줄)</summary>
+<details><summary>원문 <code>make_env</code> — [envs/lb_env.py:213](envs/lb_env.py#L213-L214) (2줄)</summary>
 
 ```python
 def make_env(pattern: str = "moving", **overrides) -> MeshLBEnv:
@@ -1847,7 +1948,7 @@ def train(env, cfg: PPOConfig, run_seed: int, env_seed_fn, on_episode=None, on_e
 - `load_baseline(path, pattern)`: 휴리스틱 `eval_episodes.csv`를 `{정책: {seed: 총 시간}}` 형태로 읽습니다.
 - `main()`: 병렬 실행 → run별 요약 → (지표가 같은 설정이면) 같은 EVAL 에피소드에서 짝지은 총 시간 차이(RL − 휴리스틱)를 run별로, 그리고 run 평균 ± CI로 출력합니다.
 
-<details><summary>원문 <code>run_one</code> — [experiments/train.py:50](experiments/train.py#L50-L107) (58줄)</summary>
+<details><summary>원문 <code>run_one</code> — [experiments/train.py:51](experiments/train.py#L51-L108) (58줄)</summary>
 
 ```python
 def run_one(job):

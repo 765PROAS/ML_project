@@ -33,7 +33,8 @@ from experiments.seeds import EVAL_SEEDS, VALID_SEEDS, train_env_seed
 
 ALGOS = ("dqn", "ppo")
 # 평가 지표(총 시간·효율)를 바꾸지 않는 환경 설정: 이것만 바꾸면 기본 베이스라인과 그대로 비교 가능
-METRIC_NEUTRAL_KEYS = {"reward_mode"}
+DEFAULT_BASELINE = "results/baselines/default/eval_episodes.csv"
+METRIC_NEUTRAL_KEYS = {"reward_mode", "features"}   # 관측 특징 선택도 지표 불변
 
 
 def evaluate_policy(env, policy, seeds):
@@ -129,7 +130,9 @@ def main():
     ap.add_argument("--env-json", default="{}")
     ap.add_argument("--algo-json", default="{}", help='알고리즘 설정 덮어쓰기, 예: {"lr": 1e-3, "dueling": true}')
     ap.add_argument("--tag", default="default")
-    ap.add_argument("--baseline", default="results/baselines/default/eval_episodes.csv")
+    ap.add_argument("--baseline", default=None,
+                    help="비교할 휴리스틱 eval_episodes.csv. 지정하면 환경 설정과 상관없이 이것과 비교 "
+                         "(c_mig 등 지표가 바뀌는 설정은 같은 설정으로 baselines.tune 한 결과를 지정)")
     ap.add_argument("--workers", type=int, default=None)
     args = ap.parse_args()
     if hasattr(sys.stdout, "reconfigure"):
@@ -161,9 +164,10 @@ def main():
         m, h = mean_ci(run_effs)
         print(f"{'run 평균':>8} {m:>12.3f} ± {h:.3f}   (95% CI, run seed 단위)")
 
-    base = load_baseline(Path(args.baseline), args.pattern)
+    explicit = args.baseline is not None
+    base = load_baseline(Path(args.baseline or DEFAULT_BASELINE), args.pattern)
     metric_overrides = set(env_overrides) - METRIC_NEUTRAL_KEYS
-    if not metric_overrides and base:
+    if (explicit or not metric_overrides) and base:
         print("\n짝지은 비교 (같은 EVAL 에피소드): 총 시간 차이 = RL − 휴리스틱, 음수면 RL 이 빠름")
         for pol in ("threshold", "periodic"):
             if pol not in base:

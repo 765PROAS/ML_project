@@ -15,7 +15,7 @@ def test_gae_hand_computed():
     d = np.array([0.0, 0.0], np.float32)
     g, lam = 0.9, 0.8
     adv, ret = compute_gae(r, v, nv, d, g, lam)
-    d1 = 2.0 + g * 3.0 - 1.0                        # 2.7
+    d1 = 2.0 + g * 3.0 - 1.0                        # 3.7
     d0 = 1.0 + g * 1.0 - 0.5                        # 1.4
     np.testing.assert_allclose(adv, [d0 + g * lam * d1, d1], rtol=1e-6)
     np.testing.assert_allclose(ret, adv + v, rtol=1e-6)
