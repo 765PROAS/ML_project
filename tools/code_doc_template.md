@@ -155,7 +155,8 @@ project/
 │   ├── stats.py              t-분포 95% 신뢰구간
 │   ├── summarize_runs.py     실험 집계 표
 │   ├── plot_learning.py      학습 곡선 그래프
-│   └── behavior.py           행동 분석 (언제 재분배하나, 임계값 규칙 적합)
+│   ├── behavior.py           행동 분석 (언제 재분배하나, 임계값 규칙 적합)
+│   └── main_table.py         본 실험 종합 결과표 (3패턴 × 휴리스틱 3종 + RL 2종)
 ├── tests/                    ── 단위 테스트 (pytest)
 ├── tools/                    ── 이 문서 생성기
 ├── report/                   ── 보고서 초안 (abstract.md)
@@ -576,7 +577,12 @@ TD 타깃 `y = r + γ(1 − done)·Q_target(s', a*)`를 계산합니다.
   - `fit_threshold_rule(imbalance, rebalance)`: 재분배 여부를 가장 잘 맞히는 `imbalance > θ`를 찾습니다. 정렬 + 누적합으로 모든 후보 θ의 일치율을 O(n log n)에 계산합니다.
     - 일치율이 1에 가까우면 그 정책은 단일 임계값 규칙입니다.
   - `burst_composition(env)`: 활성 버스트를 decay 값으로 짧은/긴 수명으로 나눠 진폭 합을 구합니다.
+  - burst에서는 두 가지 비교를 합니다.
+    - 원시 비교(혼동 주의 표시)
+    - **불균형 구간별 층화 비교**: 짧은 버스트 위주 상태는 불균형 자체가 커서, 원시 비교는 혼동 변수의 영향을 받습니다. 구간을 나눠 같은 불균형끼리 비교하고, 버스트 종류를 보지 않는 주기 휴리스틱을 대조군으로 함께 표시합니다.
   - 그래프 2장(불균형별 재분배 확률, 타임라인)과 summary.md를 만듭니다. 색은 정책마다 고정합니다(DQN 파랑, PPO 주황, 임계값 노랑, 주기 분홍).
+
+- `main_table.py`: 패턴별로 보고에 쓸 RL 실험 디렉터리를 `RL_RUNS`에 고정하고, 휴리스틱(에피소드 단위 CI)과 RL(run 단위 CI)의 효율과 임계값 대비 짝지은 차이를 한 표로 만듭니다.
 
 @@SRC analysis/behavior.py::fit_threshold_rule@@
 

@@ -27,7 +27,11 @@ from envs import make_env
 from experiments.seeds import VALID_SEEDS
 
 # 색: dataviz 기본 팔레트 (validate_palette.js 통과, aqua 는 대비 WARN -> 직접 라벨 + 선 모양 병행)
-SERIES = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4"]
+# 색은 개체에 고정: 휴리스틱 기준선은 모든 그래프에서 같은 색 (analysis/behavior.py 와 동일),
+# 학습 곡선은 나머지 슬롯을 --runs 순서대로 (주 실험 그래프에서 DQN=파랑, PPO=주황)
+BASELINE_COLORS = {"threshold": "#eda100", "periodic": "#e87ba4"}
+RUN_COLORS = ["#2a78d6", "#eb6834", "#1baf7a", "#008300"]
+SERIES = RUN_COLORS  # 이전 이름 호환
 INK, INK2, MUTED, GRID, SURFACE = "#0b0b0b", "#52514e", "#898781", "#e4e3df", "#fcfcfb"
 def _korean_font() -> str:
     from matplotlib import font_manager
@@ -85,7 +89,7 @@ def main():
         steps, effs = load_curves(Path(run))
         n = effs.shape[0]
         m = effs.mean(0)
-        c = SERIES[i]
+        c = RUN_COLORS[i % len(RUN_COLORS)]
         if n > 1:
             h = t_crit_95(n - 1) * effs.std(0, ddof=1) / np.sqrt(n)
             ax.fill_between(steps, m - h, m + h, color=c, alpha=0.18, linewidth=0)
@@ -96,7 +100,7 @@ def main():
     if bpath.exists():
         styles = {"threshold": ("--", "임계값"), "periodic": (":", "주기")}
         for j, (fam, (eff, prm)) in enumerate(baseline_on_valid(bpath, args.pattern).items()):
-            c = SERIES[len(args.runs) + j]
+            c = BASELINE_COLORS[fam]
             ls, name = styles[fam]
             p = ", ".join(f"{k}={v}" for k, v in prm.items())
             ax.axhline(eff, color=c, lw=2, ls=ls, label=f"튜닝된 {name} 휴리스틱 ({p})")

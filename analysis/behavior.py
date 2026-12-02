@@ -280,17 +280,51 @@ def main():
                   f"불균형이 튜닝 θ={th_tuned} 를 넘은 스텝만 대상. 추가 부하(활성 버스트 진폭 합) 중 짧은 수명 "
                   "버스트 비중이 2/3 이상이면 '짧은 위주', 1/3 이하면 '긴 위주'.",
                   "",
-                  "| 정책 | 짧은 위주: 재분배 확률 (스텝 수) | 긴 위주: 재분배 확률 (스텝 수) | 차이 (긴 − 짧은) |",
-                  "|---|---|---|---|"]
+                  "### 2-1. 원시 비교 (⚠️ 혼동 주의)",
+                  "",
+                  "짧은 버스트는 막 생겨 진폭이 큰 경우가 많아 **두 집단의 불균형 수준 자체가 다르다**. "
+                  "결정이 불균형에 크게 좌우되므로 이 표만으로 결론 내리면 안 된다 → 2-2 참고.",
+                  "",
+                  "| 정책 | 짧은 위주: 재분배 확률 (스텝 수) | 긴 위주: 재분배 확률 (스텝 수) | 차이 (긴 − 짧은) "
+                  "| 평균 불균형 (짧은 / 긴) |",
+                  "|---|---|---|---|---|"]
+        strat = {}
         for lab, by_run in traces.items():
             rows = [r for rs in by_run.values() for r in rs if r["imbalance"] > th_tuned]
+            imb = np.array([r["imbalance"] for r in rows])
             frac = np.array([r["short_amp"] / (r["short_amp"] + r["long_amp"])
                              if r["short_amp"] + r["long_amp"] > 0 else np.nan for r in rows])
             reb = np.array([r["rebalance"] for r in rows])
             s_m, l_m = frac >= 2 / 3, frac <= 1 / 3
             ps = reb[s_m].mean() if s_m.any() else np.nan
             pl = reb[l_m].mean() if l_m.any() else np.nan
-            lines.append(f"| {lab} | {ps:.3f} ({s_m.sum()}) | {pl:.3f} ({l_m.sum()}) | {pl - ps:+.3f} |")
+            lines.append(f"| {lab} | {ps:.3f} ({s_m.sum()}) | {pl:.3f} ({l_m.sum()}) | {pl - ps:+.3f} "
+                         f"| {imb[s_m].mean():.2f} / {imb[l_m].mean():.2f} |")
+            strat[lab] = (imb, reb, s_m, l_m)
+
+        edges = [th_tuned, 0.4, 0.6, 0.9, 1.5, np.inf]
+        bins = list(zip(edges[:-1], edges[1:]))
+        lines += ["", "### 2-2. 불균형 구간별 비교 (층화)", "",
+                  "같은 불균형 구간 안에서 짧은 위주 vs 긴 위주의 재분배 확률. 칸 = 긴 / 짧은 (스텝 수 긴, 짧은). "
+                  "양쪽 모두 10스텝 이상인 구간만. `가중 평균 차이` = 구간별 (긴 − 짧은)을 min(n_긴, n_짧은)으로 "
+                  "가중 평균. **양수면 같은 불균형에서도 짧은 버스트일 때 재분배를 덜 한다**(짧은 버스트를 무시).",
+                  "",
+                  "| 정책 | " + " | ".join(f"({a:g}, {b:g}]" for a, b in bins) + " | 가중 평균 차이 |",
+                  "|---|" + "---|" * (len(bins) + 1)]
+        for lab, (imb, reb, s_m, l_m) in strat.items():
+            cells, diffs, ws = [], [], []
+            for a, b in bins:
+                m = (imb > a) & (imb <= b)
+                S, Lm = m & s_m, m & l_m
+                if S.sum() >= 10 and Lm.sum() >= 10:
+                    ps, pl = reb[S].mean(), reb[Lm].mean()
+                    cells.append(f"{pl:.2f} / {ps:.2f} ({Lm.sum()}, {S.sum()})")
+                    diffs.append(pl - ps)
+                    ws.append(min(S.sum(), Lm.sum()))
+                else:
+                    cells.append("–")
+            wd = f"{np.average(diffs, weights=ws):+.3f}" if diffs else "–"
+            lines.append(f"| {lab} | " + " | ".join(cells) + f" | {wd} |")
 
     (out / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines))
