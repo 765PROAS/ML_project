@@ -5,6 +5,9 @@
 
 > 진행 상황과 설계 결정 기록은 [progress.md](progress.md)를 참고하세요.
 
+**보고서 (PPT):** [report/RL_meta_loadbalancer_report.pptx](report/RL_meta_loadbalancer_report.pptx) · 브라우저에서 보기: [PDF](report/RL_meta_loadbalancer_report.pdf)
+(20211539 배재영, 21장. 생성 스크립트: [report/deck/build_deck.js](report/deck/build_deck.js))
+
 ## 문제 정의 요약
 
 - **환경**: 8×8 PE 메시(설정 변경 가능), 4-이웃 연결. 셀별 작업량 `w(t)`는 부하 패턴(정적 핫스팟 / 이동 핫스팟 / 랜덤 버스트)이 결정합니다.

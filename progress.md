@@ -400,7 +400,7 @@
 5. PPT 보고서: 초안 완성 (12/4) — `report/RL_meta_loadbalancer_report.pptx` + PDF, 21장
    - 생성: `report/deck/build_deck.js` (pptxgenjs). `STUDENT_ID`, `STUDENT_NAME` 환경 변수로 표지 정보 입력
    - 점검: `report/deck/export_png.ps1` — 실제 PowerPoint로 열어 PNG/PDF 내보내기 (열리지 않으면 손상)
-   - 남은 것: 학번·이름 입력 후 재생성 → PPT·PDF 커밋, 사이버캠퍼스 제출
+   - 학번·이름(20211539 배재영) 입력해 재생성, PPT·PDF 커밋 (12/4). 남은 것: 사이버캠퍼스 제출
 - 하지 않기로 한 것: c_mig ×8 DQN γ 0.99 확인 실험 (12/4 결정), 혼합 휴리스틱(주기 + 임계값) → 보고서 개선사항에만 기재
 
 ## 변경 이력
