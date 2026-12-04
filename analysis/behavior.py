@@ -33,15 +33,16 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-from analysis.plot_learning import GRID, INK, INK2, MUTED, SURFACE, _korean_font  # noqa: F401 (폰트 설정)
+from analysis.style import GRID, INK, INK2, MUTED, SURFACE  # noqa: F401
+from analysis.style import korean_font as _korean_font
 from analysis.stats import mean_ci
 from baselines.tune import make_policy, write_csv
 from envs import make_env
 from experiments.seeds import EVAL_SEEDS
 
-# 색은 정책(개체)에 고정 — 그래프마다 바뀌지 않게 (dataviz 팔레트, validate_palette.js 통과)
-COLORS = {"DQN": "#2a78d6", "PPO": "#eb6834", "임계값": "#eda100", "주기": "#e87ba4"}
-FALLBACK = ["#1baf7a", "#008300"]
+# 색은 정책(개체)에 고정 — analysis/style.py 공유 (DQN 파랑, PPO 주황, 임계값 청록, 주기 노랑).
+# 같은 색이 두 번 나오면(예: DQN γ0.9 / γ0.99) 선 모양으로 구분.
+from analysis.style import COLORS, assign_styles  # noqa: E402
 
 
 # ---------------------------------------------------------------------- 정책 불러오기
@@ -142,10 +143,6 @@ def style_axes(ax):
     ax.tick_params(colors=MUTED)
 
 
-def color_of(label, i):
-    return COLORS.get(label, FALLBACK[i % len(FALLBACK)])
-
-
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--pattern", required=True)
@@ -224,9 +221,12 @@ def main():
     fig, ax = plt.subplots(figsize=(8, 4.6), dpi=150)
     fig.patch.set_facecolor(SURFACE)
     style_axes(ax)
-    ends = []
+    # 휴리스틱: 고정 색 + 점선 계열, RL: 라벨 앞부분(DQN/PPO)의 색 + 같은 색 반복 시 다른 선 모양
+    rl_labels = [lab for lab in traces if lab not in ("임계값", "주기")]
+    line_style = {"임계값": (COLORS["임계값"], "--"), "주기": (COLORS["주기"], ":")}
+    line_style.update(dict(zip(rl_labels, assign_styles(rl_labels))))
     for i, (lab, by_run) in enumerate(traces.items()):
-        c = color_of(lab, i)
+        c, ls = line_style[lab]
         curves = np.array([rebalance_curve(rows, edges) for rows in by_run.values()])
         with warnings.catch_warnings():          # 표본 부족 구간(전부 NaN)은 그리지 않음
             warnings.simplefilter("ignore", RuntimeWarning)
@@ -234,18 +234,19 @@ def main():
             lo, hi = np.nanmin(curves, axis=0), np.nanmax(curves, axis=0)
         if len(curves) > 1:
             ax.fill_between(centers, lo, hi, color=c, alpha=0.15, linewidth=0)
-        ls = {"임계값": "--", "주기": ":"}.get(lab, "-")
         name = f"{lab} (run {len(curves)}개, 범위)" if len(curves) > 1 else f"튜닝된 {lab} 휴리스틱"
         ax.plot(centers, m, color=c, lw=2, ls=ls, marker="o", ms=4, label=name)
     ax.axvline(th_tuned, color=MUTED, lw=1, ls="-")
-    ax.annotate(f"튜닝 θ = {th_tuned} ", xy=(th_tuned, 0.92), xycoords=("data", "axes fraction"),
-                ha="right", va="center", fontsize=8.5, color=INK2)
     ax.set_ylim(-0.03, 1.03)
+    near_left = (th_tuned - ax.get_xlim()[0]) < 0.15 * (ax.get_xlim()[1] - ax.get_xlim()[0])
+    ax.annotate(f" 튜닝 θ = {th_tuned} " if near_left else f"튜닝 θ = {th_tuned} ", xy=(th_tuned, 0.5),
+                xycoords=("data", "axes fraction"), ha="left" if near_left else "right", va="center",
+                fontsize=8.5, color=INK2)
     ax.set_title(f"불균형별 재분배 확률 — {args.pattern} 패턴 (EVAL 에피소드 {len(seeds)}개)",
                  loc="left", fontsize=12, color=INK)
     ax.set_xlabel("행동 전 불균형 (max/mean - 1)", color=INK2)
     ax.set_ylabel("재분배할 확률", color=INK2)
-    ax.legend(loc="lower right", fontsize=8.5, frameon=False, labelcolor=INK2)
+    ax.legend(loc="best", fontsize=8.5, framealpha=0.9, facecolor=SURFACE, edgecolor="none", labelcolor=INK2)
     fig.tight_layout()
     fig.savefig(out / "rebalance_vs_imbalance.png", facecolor=SURFACE, bbox_inches="tight")
     plt.close(fig)
@@ -259,8 +260,8 @@ def main():
         style_axes(ax)
         rr = [r for r in rows if r["episode"] == ep0]
         t = [r["t"] for r in rr]
-        c = color_of(lab, i)
-        ax.plot(t, [r["imbalance"] for r in rr], color=c, lw=1.6)
+        c, ls = line_style[lab]
+        ax.plot(t, [r["imbalance"] for r in rr], color=c, lw=1.6, ls=ls)
         reb_t = [r["t"] for r in rr if r["rebalance"]]
         ax.vlines(reb_t, 0, 0.08, transform=ax.get_xaxis_transform(), color=INK2, lw=1)
         tot = sum(r["step_time"] for r in rr)

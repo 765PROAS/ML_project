@@ -85,6 +85,7 @@
 | 11/17 | 행동 = `{안 함, (0.1, k=2), (0.2, k=4), (0.2, k=16)}` | α만 바꾸면(0.05~0.2) 세기 범위가 4배뿐이라, k를 바꿔 약/중/강 범위를 넓힘 |
 | 11/17 | 비용 상수 c_mig = 1.0, c_iter = 0.05, c_fixed = 0.5 | 아래 보정에서 "안 함"과 "항상 함" 둘 다 최적이 아니고 패턴별 최적 전략이 달라짐 |
 | 11/17 | seed 분리: TUNE 0–19 / EVAL 10000–10029 / RL 학습 100000+ / RL run 0–4 | 튜닝에 쓴 에피소드로 평가하면 베이스라인이 과대평가됨. RL과 휴리스틱을 같은 EVAL 에피소드로 비교 |
+| 12/4 | 그래프 색 = 개체(정책)별 고정, 변형은 선 모양 | 같은 대상이 그래프마다 다른 색이면 혼동. 이전 노랑/주황 조합은 검증 실패(정상 시각 ΔE 13.7) |
 | 12/2 | c_mig ablation의 RL 학습은 ×4, ×8 (×16은 휴리스틱만) | ×16에서는 최적 휴리스틱이 거의 재분배하지 않아(효율 ≈ 안 함 0.35) 비교 정보가 적음. ×8 burst는 주기(0.425)가 임계값(0.418)을 앞서는 유일한 설정이라 RL이 이길 여지가 있는 영역 |
 | 12/2 | 특징 제거 ablation 2종: 시간 변화 특징(d_imbalance, change_rate) 제거, 불균형만 | 짧은/긴 버스트 구분 질문을 직접 검증 + "불균형만으로 충분한가" |
 | 12/1 | 본 실험 DQN = 초과 보상 + γ 0.9 | 안정화 실험에서 평균 최고 + run 간 편차 최소 (위 표) |
@@ -390,14 +391,21 @@
 - 휴리스틱은 `env.current_imbalance()`(관측 특징 `imbalance`와 같은 값)를 사용. RL과 같은 정보 범위인지는 보고서에 명시.
 - 16×16에서 iteration당 약 0.7ms (메모리 대역폭 한계). 대형 메시 실험이 필요하면 float32 / 연산자 합성을 검토.
 
-## 다음 할 일
+## 다음 할 일 (12/4 기준)
 
-1. ablation: c_mig 스케일 (베이스라인 재튜닝 포함), 관측 특징 제거
-2. GitHub 원격 저장소 연결 (로컬 git은 생성됨)
-3. 베이스라인 파라미터 민감도 그래프
+1. ~~문서 정리~~ (12/4): README 재현 순서·보상 설명·테스트 환경, progress 다음 할 일, 부록 요구사항 표
+2. ~~보고서용 그래프~~ (12/4): `analysis/report_figures.py` 4장 + 기존 학습 곡선·행동 분석을 새 색 체계로 재생성
+3. GitHub에서 새로 clone해서 테스트·모델 평가·결과표가 그대로 동작하는지 검증
+4. (사용자) 저장소 공개 여부 확인
+5. PPT 보고서 (12/6–8): 첫 슬라이드에 학번·이름·GitHub 링크. 원고는 `report/abstract.md`(.gitignore)
+- 하지 않기로 한 것: c_mig ×8 DQN γ 0.99 확인 실험 (12/4 결정), 혼합 휴리스틱(주기 + 임계값) → 보고서 개선사항에만 기재
 
 ## 변경 이력
 
+- **12/4**: 문서 정리(README 재현 순서·학습 명령·보상 설명·테스트 환경, progress 다음 할 일, 부록 요구사항 표). 보고서용 그래프 4장(`analysis/report_figures.py`).
+  - 팔레트 검증에서 **임계값(노랑 #eda100)과 PPO(주황)가 정상 시각에서도 구분이 어렵다**(ΔE 13.7 < 15)는 실패가 나옴.
+  - 색 체계를 `analysis/style.py`로 통일: DQN 파랑, PPO 주황, 임계값 청록, 주기 노랑, 안 함 분홍. 같은 알고리즘의 변형은 선 모양으로 구분.
+  - 실제 배치 순서로 검증 통과. 기존 그래프 전부 재생성. 테스트 4개 추가(총 70개).
 - **12/2 (5)**: 모델 업로드: `tools/collect_models.py`로 본 실험 30 + ablation 75개를 `results/models/`에 모음 (12.2 MB, `manifest.csv`), `.gitignore` 예외. `experiments/evaluate_model.py`(모델 파일 하나로 평가, final.json 값 재현 확인). README에 모델 절·본 실험 결과 추가.
 - **12/2 (4)**: 튜닝 일반화 점검 스크립트 `analysis/check_tuning_transfer.py` (18가지 중 12가지 사후 최적 일치, 최대 차이 0.0041). 초록에 휴리스틱을 기준점으로 삼은 이유와 점검 결과 추가.
 - **12/2 (3)**: ablation 전부 완료 (75 run + 재튜닝 4종) → 결과 동결. c_mig ×4·×8에서 RL 붕괴(재분배 안 함으로 수렴), 특징 제거 효과 미미, 세기 선택 설정에서도 RL ≤ 휴리스틱. `analysis/ablation_table.py`. cmig4 PPO moving 교착 후 재실행.
@@ -428,7 +436,7 @@
 | 구현 | Python으로 RL 알고리즘 구현, 인터넷 코드 복사 금지 | DQN·PPO 직접 구현 (강의 예제 구조 기반) |
 | AI 코딩 | 허용, 단 코드를 직접 검증 | 단위 테스트, 이 문서의 코드 해설 |
 | 제출 | 코드를 GitHub에 올리고 README에 실행 방법 작성 | 저장소 `765PROAS/ML_project`, README |
-| 모델 | 학습된 모델을 다운로드할 수 있게 하고 README에 링크 | `results/runs/**/model.pt` → 업로드 예정 |
+| 모델 | 학습된 모델을 다운로드할 수 있게 하고 README에 링크 | `results/models/` (본 실험 30 + ablation 75, `manifest.csv`), README "학습된 모델" 절 |
 | 보고서 | PPT, GitHub와 사이버캠퍼스에 제출, **첫 슬라이드에 학번/이름 + GitHub 링크** | 12/6–8 작성 예정 |
 | 보고서 내용 | 주제·목표 / 환경·데이터 / state·action·reward / 알고리즘·하이퍼파라미터 / 실험 셋업·지표 / 결과(그래프·표, **알고리즘 비교, 하이퍼파라미터 비교, seed 변경 + 신뢰구간**) / 토의·결론 | 아래 명세, 본 실험 |
 | 평가 | 문제 정의·환경 25 / 알고리즘·실험 설계 30 / 결과 분석 30 / 보고서·코드·README 15 | |
@@ -572,6 +580,8 @@ project/
 │   ├── behavior.py           행동 분석 (언제 재분배하나, 임계값 규칙 적합)
 │   ├── main_table.py         본 실험 종합 결과표 (3패턴 × 휴리스틱 3종 + RL 2종)
 │   ├── ablation_table.py     ablation 결과표 4종
+│   ├── report_figures.py     보고서용 그래프 4장 (본 실험 막대, γ 비교, 마이그레이션 비용, 휴리스틱 민감도)
+│   ├── style.py              그래프 공통 색·글꼴 (정책별 고정 색)
 │   └── check_tuning_transfer.py  튜닝 일반화 점검 (튜닝 seed 선택 vs 평가 seed 사후 최적)
 ├── tests/                    ── 단위 테스트 (pytest)
 ├── tools/                    ── 이 문서 생성기(build_code_doc.py), 업로드 모델 수집(collect_models.py)
@@ -2033,7 +2043,7 @@ def run_one(job):
 ### C10. 분석 스크립트 — `analysis/`
 
 - `summarize_runs.py`: `results/runs/<tag>/<algo>_<pattern>/seed*`를 훑어서 실험마다 한 행(run 수, 효율 평균 ± CI, 최고/최저 run, 임계값 대비 짝지은 차이 %, 기본값과 다른 설정)을 만듭니다.
-- `plot_learning.py`: seed별 `valid_log.csv`의 공통 step만 맞춰서 평균 ± 95% CI 띠를 그립니다. 휴리스틱 기준선은 `best.json`의 파라미터를 **같은 VALID 에피소드에서 다시 평가**해서 그립니다(EVAL과 섞지 않음). 색은 dataviz 팔레트 검증을 통과한 것을 쓰고, 선 모양과 직접 라벨을 함께 씁니다.
+- `plot_learning.py`: seed별 `valid_log.csv`의 공통 step만 맞춰서 평균 ± 95% CI 띠를 그립니다. 휴리스틱 기준선은 `best.json`의 파라미터를 **같은 VALID 에피소드에서 다시 평가**해서 그립니다(EVAL과 섞지 않음). 색은 `style.py`의 정책별 고정 색이고, 같은 알고리즘의 변형(예: PPO γ 0.9 / 0.99)은 같은 색에 선 모양을 달리합니다. 오른쪽에 직접 라벨을 겹치지 않게 펼쳐 붙입니다.
 
 - `behavior.py`: 학습된 모델을 불러와 EVAL 에피소드를 다시 실행하며 스텝별로 기록합니다.
   - 기록 항목: 행동 전 불균형·특징, 행동, 비용, 버스트 구성
@@ -2043,13 +2053,13 @@ def run_one(job):
   - burst에서는 두 가지 비교를 합니다.
     - 원시 비교(혼동 주의 표시)
     - **불균형 구간별 층화 비교**: 짧은 버스트 위주 상태는 불균형 자체가 커서, 원시 비교는 혼동 변수의 영향을 받습니다. 구간을 나눠 같은 불균형끼리 비교하고, 버스트 종류를 보지 않는 주기 휴리스틱을 대조군으로 함께 표시합니다.
-  - 그래프 2장(불균형별 재분배 확률, 타임라인)과 summary.md를 만듭니다. 색은 정책마다 고정합니다(DQN 파랑, PPO 주황, 임계값 노랑, 주기 분홍).
+  - 그래프 2장(불균형별 재분배 확률, 타임라인)과 summary.md를 만듭니다. 색은 `style.py`의 정책별 고정 색입니다(DQN 파랑, PPO 주황, 임계값 청록, 주기 노랑).
 
 - `check_tuning_transfer.py`: 평가 seed에서 그리드 전체를 돌려 사후 최적 설정을 구하고, `baselines.tune`이 튜닝 seed로 고른 설정의 평가 seed 순위와 효율 차이를 표로 만듭니다. 휴리스틱 기준점이 약하게 평가되지 않았는지 확인하는 용도입니다. 사후 최적은 평가 seed를 보고 고른 값이라 실제 비교에는 쓰지 않습니다.
 - `ablation_table.py`: 마이그레이션 비용 스케일, 특징 제거, 할인율, 세기 선택 비용 구조 ablation을 각 설정에 맞게 다시 튜닝한 휴리스틱과 비교하는 표를 만듭니다.
 - `main_table.py`: 패턴별로 보고에 쓸 RL 실험 디렉터리를 `RL_RUNS`에 고정하고, 휴리스틱(에피소드 단위 CI)과 RL(run 단위 CI)의 효율과 임계값 대비 짝지은 차이를 한 표로 만듭니다.
 
-<details><summary>원문 <code>fit_threshold_rule</code> — [analysis/behavior.py:104](analysis/behavior.py#L104-L120) (17줄)</summary>
+<details><summary>원문 <code>fit_threshold_rule</code> — [analysis/behavior.py:105](analysis/behavior.py#L105-L121) (17줄)</summary>
 
 ```python
 def fit_threshold_rule(imbalance: np.ndarray, rebalance: np.ndarray) -> tuple[float, float]:
@@ -2073,7 +2083,7 @@ def fit_threshold_rule(imbalance: np.ndarray, rebalance: np.ndarray) -> tuple[fl
 
 </details>
 
-<details><summary>원문 <code>trace_episode</code> — [analysis/behavior.py:79](analysis/behavior.py#L79-L100) (22줄)</summary>
+<details><summary>원문 <code>trace_episode</code> — [analysis/behavior.py:80](analysis/behavior.py#L80-L101) (22줄)</summary>
 
 ```python
 def trace_episode(env, policy, seed: int) -> list[dict]:
@@ -2120,7 +2130,7 @@ def load_group(group_dir: Path):
 
 </details>
 
-<details><summary>원문 <code>load_curves</code> — [analysis/plot_learning.py:48](analysis/plot_learning.py#L48-L58) (11줄)</summary>
+<details><summary>원문 <code>load_curves</code> — [analysis/plot_learning.py:40](analysis/plot_learning.py#L40-L50) (11줄)</summary>
 
 ```python
 def load_curves(run_dir: Path):
@@ -2150,5 +2160,6 @@ def load_curves(run_dir: Path):
 | `test_tune.py` | seed 집합 서로 겹치지 않음, t 임계값, 신뢰구간, 그리드 구성, 주기 정책 발동 시점, 병렬 job = 직접 실행 |
 | `test_dqn.py` | 표준/Double 타깃 손계산, terminated 마스크, 버퍼 순환·전이 쌍, ε 스케줄, Dueling 평균, 저장/불러오기, 학습 재현성, 평가 루프 호환 |
 | `test_behavior.py` | 임계값 규칙 적합 (완전 규칙, 완전 탐색과 일치, 전부/전무), 버스트 구성 분리, 스텝 기록 = `run_episode` 결과 |
+| `test_style.py` | 정책별 고정 색, 색끼리 겹치지 않음, 같은 색 변형은 다른 선 모양, 색 직접 지정 |
 | `test_ppo.py` | GAE 손계산, λ = 1이면 할인 누적합, 에피소드 경계 차단, old log-prob 일치, 초기 정책 ≈ 균등, 저장/불러오기, 학습 재현성·에피소드 수, 평가 루프 호환 |
 <!-- CODE-DOC:END -->

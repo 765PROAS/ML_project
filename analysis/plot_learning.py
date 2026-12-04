@@ -26,23 +26,15 @@ from baselines.tune import make_policy
 from envs import make_env
 from experiments.seeds import VALID_SEEDS
 
-# 색: dataviz 기본 팔레트 (validate_palette.js 통과, aqua 는 대비 WARN -> 직접 라벨 + 선 모양 병행)
-# 색은 개체에 고정: 휴리스틱 기준선은 모든 그래프에서 같은 색 (analysis/behavior.py 와 동일),
-# 학습 곡선은 나머지 슬롯을 --runs 순서대로 (주 실험 그래프에서 DQN=파랑, PPO=주황)
-BASELINE_COLORS = {"threshold": "#eda100", "periodic": "#e87ba4"}
-RUN_COLORS = ["#2a78d6", "#eb6834", "#1baf7a", "#008300"]
-SERIES = RUN_COLORS  # 이전 이름 호환
-INK, INK2, MUTED, GRID, SURFACE = "#0b0b0b", "#52514e", "#898781", "#e4e3df", "#fcfcfb"
-def _korean_font() -> str:
-    from matplotlib import font_manager
-    have = {f.name for f in font_manager.fontManager.ttflist}
-    for name in ("Malgun Gothic", "AppleGothic", "NanumGothic", "Noto Sans CJK KR"):
-        if name in have:
-            return name
-    return "DejaVu Sans"
+# 색·글꼴은 analysis/style.py 에서 공유 (개체별 고정 색: DQN 파랑, PPO 주황, 임계값 청록, 주기 노랑).
+# 같은 알고리즘의 변형(γ 등)은 같은 색에 선 모양으로 구분. --colors 로 직접 지정 가능.
+from analysis import style  # noqa: E402
+from analysis.style import BASELINE_COLORS, GRID, INK, INK2, MUTED, SURFACE  # noqa: E402,F401
 
-
-plt.rcParams.update({"font.family": _korean_font(), "axes.unicode_minus": False})
+style.setup()
+_korean_font = style.korean_font   # 이전 이름 호환
+RUN_COLORS = [style.COLORS["DQN"], style.COLORS["PPO"]]
+SERIES = RUN_COLORS
 
 
 def load_curves(run_dir: Path):
@@ -75,6 +67,7 @@ def main():
     ap.add_argument("--pattern", required=True)
     ap.add_argument("--baseline", default="results/baselines/default/best.json")
     ap.add_argument("--out")
+    ap.add_argument("--colors", nargs="+", help="실험별 색 (기본: 라벨 앞부분 DQN/PPO 로 자동)")
     args = ap.parse_args()
     labels = args.labels or [Path(r).parent.name + "/" + Path(r).name for r in args.runs]
     out = Path(args.out or f"results/figures/learning_{args.pattern}.png")
@@ -85,20 +78,21 @@ def main():
     ax.set_facecolor(SURFACE)
     ends = []   # (y, 라벨, 색) 직접 라벨용
 
+    run_styles = style.assign_styles(labels, args.colors)
     for i, (run, lab) in enumerate(zip(args.runs, labels)):
         steps, effs = load_curves(Path(run))
         n = effs.shape[0]
         m = effs.mean(0)
-        c = RUN_COLORS[i % len(RUN_COLORS)]
+        c, ls = run_styles[i]
         if n > 1:
             h = t_crit_95(n - 1) * effs.std(0, ddof=1) / np.sqrt(n)
             ax.fill_between(steps, m - h, m + h, color=c, alpha=0.18, linewidth=0)
-        ax.plot(steps, m, color=c, lw=2, label=f"{lab} (run {n}개, 95% CI)")
+        ax.plot(steps, m, color=c, lw=2, ls=ls, label=f"{lab} (run {n}개, 95% CI)")
         ends.append((m[-1], lab, c))
 
     bpath = Path(args.baseline)
     if bpath.exists():
-        styles = {"threshold": ("--", "임계값"), "periodic": (":", "주기")}
+        styles = {"threshold": ("--", "임계값"), "periodic": (":", "주기")}   # 휴리스틱은 항상 점선 계열
         for j, (fam, (eff, prm)) in enumerate(baseline_on_valid(bpath, args.pattern).items()):
             c = BASELINE_COLORS[fam]
             ls, name = styles[fam]
