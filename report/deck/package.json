@@ -1,0 +1,8 @@
+{
+  "name": "rl-meta-lb-deck",
+  "private": true,
+  "description": "보고서 PPT 생성 (pptxgenjs)",
+  "dependencies": {
+    "pptxgenjs": "^3.12.0"
+  }
+}
